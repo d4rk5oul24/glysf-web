@@ -5,9 +5,17 @@
 (() => {
   'use strict';
   const escenas = {};
-  window.EnVivo = (k, fn) => { escenas[k] = fn; };
-  const iniciar = () => document.querySelectorAll('.rv[data-negocio]').forEach(root => { const f = escenas[root.dataset.negocio]; if (f) arrancar(root, f); });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else setTimeout(iniciar);
+  // Arranca cada maqueta en cuanto existen su escena y su contenedor, sin importar el orden en que
+  // el navegador ejecute los scripts (Safari en iPhone los corre en tareas separadas).
+  const iniciar = () => document.querySelectorAll('.rv[data-negocio]').forEach(root => {
+    const f = escenas[root.dataset.negocio];
+    if (!f || root.dataset.vivo) return;
+    root.dataset.vivo = '1';
+    try { arrancar(root, f); } catch (e) { root.dataset.vivo = 'error'; console.error('En vivo:', e); }
+  });
+  window.EnVivo = (k, fn) => { escenas[k] = fn; if (document.readyState !== 'loading') iniciar(); };
+  document.addEventListener('DOMContentLoaded', iniciar);
+  addEventListener('load', iniciar);
 
   const { sin, cos, PI, hypot, max, min, random, floor, round, abs } = Math;
   const norm = v => { const l = hypot(...v); return v.map(x => x / l); };
