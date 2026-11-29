@@ -32,7 +32,7 @@
 
   function arrancar(root, escena) {
     const cv = root.querySelector('.rv-3d');
-    const ctx = cv.getContext('2d');
+    let ctx = cv.getContext('2d');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const $ = s => root.querySelector(s);
     const barEl = $('.rv-bar'), feedEl = $('.rv-feed'), barTx = $('.rv-bar-tx'), barT = $('.rv-bar-t'), barBtns = $('.rv-bar-btns');
@@ -328,11 +328,14 @@
         const f = seg[i] ? min(1, d / seg[i]) : 1, a = pts[i], b = pts[i + 1];
         const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f;
         // estela
-        ctx.strokeStyle = 'rgba(140,220,255,.9)'; ctx.lineWidth = 2.4; ctx.shadowColor = '#7fd8ff'; ctx.shadowBlur = 12;
         ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
         for (let j = 1; j <= i; j++) ctx.lineTo(pts[j][0], pts[j][1]);
-        ctx.lineTo(x, y); ctx.globalAlpha = max(0, 1 - max(0, p.t - 1) * 2) * .7; ctx.stroke(); ctx.globalAlpha = 1;
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 2 * PI); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.lineTo(x, y);
+        const al = max(0, 1 - max(0, p.t - 1) * 2);
+        ctx.globalAlpha = al * .25; ctx.strokeStyle = '#7fd8ff'; ctx.lineWidth = 8; ctx.stroke();
+        ctx.globalAlpha = al * .8; ctx.strokeStyle = 'rgba(160,230,255,1)'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(127,216,255,.35)'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 2 * PI); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 2 * PI); ctx.fill();
         for (let j = 0; j <= i + (f >= 1 ? 1 : 0); j++) if (pts[j] && pts[j][2]) pts[j][2].brillo = 1;
         if (p.t >= 1.5) pulsos.splice(k, 1);
       }
@@ -340,9 +343,9 @@
       ctx.font = `600 ${fs}px Geist, system-ui, sans-serif`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       vis.forEach(n => {
         const br = n.brillo || 0; n.brillo = max(0, br - dtPintar * 1.3);
-        ctx.shadowColor = n.col; ctx.shadowBlur = 6 + br * 22;
-        ctx.fillStyle = `rgba(12,16,28,${.82 + br * .1})`; ctx.strokeStyle = br > .05 ? n.col : 'rgba(140,210,255,.45)'; ctx.lineWidth = 1.2 + br;
-        ctx.beginPath(); ctx.roundRect(n.x, n.y, n.w, 26, 13); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+        if (br > .05) { ctx.globalAlpha = br * .35; ctx.fillStyle = n.col; ctx.beginPath(); ctx.roundRect(n.x - 5, n.y - 5, n.w + 10, 36, 18); ctx.fill(); ctx.globalAlpha = 1; }
+        ctx.fillStyle = 'rgba(12,16,28,.88)'; ctx.strokeStyle = br > .05 ? n.col : 'rgba(140,210,255,.45)'; ctx.lineWidth = 1.2 + br;
+        ctx.beginPath(); ctx.roundRect(n.x, n.y, n.w, 26, 13); ctx.fill(); ctx.stroke();
         ctx.fillStyle = n.col; ctx.beginPath(); ctx.arc(n.x + 14, n.y + 13, 4.5 + br * 1.5, 0, 2 * PI); ctx.fill();
         ctx.fillStyle = '#eef6ff'; ctx.fillText(n.lab, n.x + 24, n.y + 13.5);
       });
@@ -559,25 +562,50 @@
 
     // ---------- Dibujo ----------
     let dtPintar = 0;
-    function dibujarPolys(lista, ordenar) {
-      const c = cos(yaw), s = sin(yaw), cp = cos(pitch), sp = sin(pitch);
-      const vis = [];
+    // Proyecta una lista de polígonos a pantalla (solo caras visibles)
+    function proyectar(lista, sombrear) {
+      const c = cos(yaw), sn = sin(yaw), cp = cos(pitch), sp = sin(pitch), out = [];
       for (const q of lista) {
-        const n = q.n, nz = n[1] * sp + (-n[0] * s + n[2] * c) * cp;
+        const n = q.n, nz = n[1] * sp + (-n[0] * sn + n[2] * c) * cp;
         if (nz < -.001) continue;
-        let dz = 0; const pts = q.p.map(v => { const r = P(v[0], v[1], v[2]); dz += r[2]; return r; });
+        const k = q.p.length, pts = new Float32Array(k * 2); let dz = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (let i = 0; i < k; i++) {
+          const v = q.p[i], X = v[0] * c + v[2] * sn, Z = -v[0] * sn + v[2] * c;
+          const px = cx + X * esc, py = cy - (v[1] * cp - Z * sp) * esc;
+          pts[i * 2] = px; pts[i * 2 + 1] = py; dz += v[1] * sp + Z * cp;
+          if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+        }
         const sombra = q.c[0] === 0 && q.c[1] === 0 && q.c[2] === 0;
-        const l = .66 + .34 * max(0, n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2]);
-        vis.push({ pts, z: dz / pts.length + (n[1] > .9 ? .02 : 0), col: sombra ? 'rgba(0,0,0,.14)' : rgb(q.c, ordenar ? l : 1), sombra });
+        const l = sombrear ? .66 + .34 * max(0, n[0] * LUZ[0] + n[1] * LUZ[1] + n[2] * LUZ[2]) : 1;
+        out.push({ pts, z: dz / k + (n[1] > .9 ? .02 : 0), col: sombra ? 'rgba(0,0,0,.14)' : rgb(q.c, l), sombra, b: [x0, y0, x1, y1] });
       }
-      if (ordenar) vis.sort((a, b) => a.z - b.z);
-      for (const v of vis) {
-        ctx.beginPath(); ctx.moveTo(v.pts[0][0], v.pts[0][1]);
-        for (let i = 1; i < v.pts.length; i++) ctx.lineTo(v.pts[i][0], v.pts[i][1]);
-        ctx.closePath(); ctx.fillStyle = v.col; ctx.fill();
-        if (!v.sombra) { ctx.strokeStyle = v.col; ctx.lineWidth = .6; ctx.stroke(); }
-      }
+      return out;
     }
+    const trazar = v => { const p = v.pts; ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); };
+    function pintarPoly(v) { trazar(v); ctx.fillStyle = v.col; ctx.fill(); if (!v.sombra) { ctx.strokeStyle = v.col; ctx.lineWidth = .7; ctx.stroke(); } }
+    // Lo que no se mueve se proyecta y se ordena una sola vez por posición de cámara
+    let llaveCam = '', cacheE = [], cacheS = [];
+    function prepararEstatico() {
+      const llave = `${yaw.toFixed(5)}|${pitch}|${W}|${H}|${esc.toFixed(4)}|${cx.toFixed(1)}|${cy.toFixed(1)}`;
+      if (llave === llaveCam) return; llaveCam = llave;
+      cacheE = proyectar(E, true).sort((a, b) => a.z - b.z);
+      const grupos = new Map();
+      for (const v of proyectar(S, false)) {
+        let g = grupos.get(v.col); if (!g) { g = new Path2D(); grupos.set(v.col, g); }
+        const p = v.pts; g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath();
+      }
+      cacheS = [...grupos];
+      // pinta suelo + objetos fijos una vez en un lienzo aparte
+      if (!capa) capa = document.createElement('canvas');
+      capa.width = cv.width; capa.height = cv.height;
+      const c2 = capa.getContext('2d'), real = ctx;
+      ctx = c2; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const [col, path] of cacheS) { ctx.fillStyle = col; ctx.fill(path); ctx.strokeStyle = col; ctx.lineWidth = .7; ctx.stroke(path); }
+      for (const v of cacheE) pintarPoly(v);
+      ctx = real;
+    }
+    let capa = null;
+    const CEL = 24;
     function chip(x, y, texto, color, numero) {
       const chico = W < 560;
       ctx.font = `600 ${chico ? 10 : 12}px Geist, system-ui, sans-serif`;
@@ -610,9 +638,21 @@
       cosas.forEach(o => cosa(L, o.tipo, o.x, o.y, o.z, o.c));
       vehiculos.forEach(v => dibujarVehiculo(L, v));
       gente.forEach(g => figura(L, g));
-      dibujarPolys(S, false);
-      dibujarPolys(Sd, false);
-      dibujarPolys(E.concat(L), true);
+      prepararEstatico();
+      ctx.drawImage(capa, 0, 0, W, H);
+      // lo que se mueve, más los objetos fijos que lo tocan (para que tapen bien)
+      const pisoD = proyectar(Sd, false); pisoD.forEach(v => { v.z = -1e9; });
+      const dyn = pisoD.concat(proyectar(L, true)).sort((a, b) => a.z - b.z);
+      const cols = Math.ceil(W / CEL) + 1, marca = new Uint8Array(cols * (Math.ceil(H / CEL) + 1));
+      const celdas = (b, f) => { const a0 = max(0, floor(b[0] / CEL)), a1 = min(cols - 1, floor(b[2] / CEL)), b0 = max(0, floor(b[1] / CEL)), b1 = min(floor(H / CEL), floor(b[3] / CEL)); for (let y = b0; y <= b1; y++) for (let x = a0; x <= a1; x++) if (f(y * cols + x)) return true; return false; };
+      for (const v of dyn) celdas(v.b, i => { marca[i] = 1; return false; });
+      let j = 0;
+      for (const v of cacheE) {
+        if (!celdas(v.b, i => marca[i] === 1)) continue;
+        while (j < dyn.length && dyn[j].z <= v.z) pintarPoly(dyn[j++]);
+        pintarPoly(v);
+      }
+      while (j < dyn.length) pintarPoly(dyn[j++]);
       modulos.forEach(m => {
         if (!m.etiquetas) return;
         const e = m.etiquetas();
@@ -634,20 +674,21 @@
     }
 
     // ---------- Bucle, visibilidad e interacción ----------
-    let visible = false, prev = 0;
+    let visible = false, prev = 0, cuadro = 0, movil = false, costo = 0;
     function bucle(ts) {
       const dt = min(.05, (ts - prev) / 1000 || 0); prev = ts;
       if (visible && cv.offsetParent !== null && !document.hidden) {
         dtPintar = dt;
         if (!pausado) for (let k = 0; k < velocidad; k++) avanzar(dt);
-        if (!arrastrando && !reduce && ts - ultimoToque > 4000) yaw += (yawBase() + sin(ts / 9000) * .28 - yaw) * min(1, dt * .8);
-        pintar();
+        if (costo < 14 || (cuadro++ & 1) === 0) { const t0 = performance.now(); pintar(); costo = costo * .9 + (performance.now() - t0) * .1; }
       }
       requestAnimationFrame(bucle);
     }
     function medir() {
-      const r = cv.getBoundingClientRect(); dpr = min(2, devicePixelRatio || 1);
+      const r = cv.getBoundingClientRect();
       const antes = W; W = r.width; H = r.height;
+      movil = W < 700 || matchMedia('(pointer: coarse)').matches;
+      dpr = min(movil ? 1.5 : 2, devicePixelRatio || 1);
       cv.width = round(W * dpr); cv.height = round(H * dpr);
       arriba = nodos.length ? (W < 560 ? 104 : 112) : 50;
       if (!antes) yaw = yawBase();
