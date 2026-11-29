@@ -324,6 +324,49 @@ em{font-family:var(--serif);font-style:italic;font-weight:400}
 @media (prefers-reduced-motion:reduce){.cp,.cp-tile,.cp-today,.cp-view{transition:none!important;animation:none!important}}
 .cp-kpis.rev small{order:2}
 
+/* ---------- Restaurante: la sala en 3D funcionando sola ---------- */
+.rv{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px}
+.rv-stage{position:relative;height:clamp(420px,62vh,600px);border-radius:18px;overflow:hidden;border:1px solid var(--line);
+  background:radial-gradient(120% 90% at 50% 0%,#3a2340 0%,#1c1222 55%,#120b16 100%)}
+.rv-3d{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+.rv-3d.drag{cursor:grabbing}
+.rv-live{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(10,8,14,.78);
+  font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#f4eef6;backdrop-filter:blur(6px)}
+.rv-live i{width:8px;height:8px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 0 0 rgba(255,77,94,.6);animation:rvLive 1.6s infinite}
+.rv-live b{font-weight:500;color:var(--acc)}
+@keyframes rvLive{70%{box-shadow:0 0 0 8px rgba(255,77,94,0)}100%{box-shadow:0 0 0 0 rgba(255,77,94,0)}}
+.rv-ctl{position:absolute;top:12px;right:12px;display:flex;gap:6px}
+.rv .rv-ctl button{padding:7px 12px;border-radius:999px;background:rgba(10,8,14,.78);color:#f4eef6;font-size:12px;font-weight:500;text-align:center;backdrop-filter:blur(6px)}
+.rv .rv-ctl button:hover{background:rgba(30,24,36,.9)}
+.rv-bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px 10px 14px;border-radius:14px;
+  background:rgba(14,10,18,.86);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);box-shadow:0 14px 40px rgba(0,0,0,.4)}
+.rv-bar.nuevo{animation:rvBar .6s var(--ease)}
+@keyframes rvBar{from{transform:translateY(10px);opacity:.3}to{transform:none;opacity:1}}
+.rv-bar p{flex:1 1 220px;display:flex;gap:10px;align-items:baseline;font-size:13.5px;color:#f4eef6;min-width:0}
+.rv-bar time{font:500 12px/1 var(--mono);color:var(--acc)}
+.rv-bar-btns{display:flex;gap:6px}
+.rv .rv-bar-btns button{padding:7px 12px;border-radius:10px;background:var(--acc);color:#1a1206;font-size:12.5px;font-weight:600;text-align:center}
+.rv .rv-bar-btns button+button{background:rgba(255,255,255,.1);color:#f4eef6}
+.rv-hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);font-size:12px;color:rgba(244,238,246,.55);pointer-events:none}
+.rv-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.rv-kpis{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:16px;background:var(--glass);overflow:hidden}
+.rv-kpis>div{padding:12px 14px;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line)}
+.rv-kpis>div:nth-child(-n+2){border-top:0}.rv-kpis>div:nth-child(even){border-left:1px solid var(--line)}
+.rv-kpis small{color:var(--ink2);font-size:11.5px}
+.rv-kpis b{font:500 20px/1.1 var(--sans);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.rv-feed-h{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.rv-feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow:hidden}
+.rv-ev{display:flex;gap:9px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid var(--line);font-size:12.5px;line-height:1.35;color:var(--ink2);animation:rvEv .5s var(--ease)}
+.rv-ev:first-child{color:var(--ink);background:rgba(255,255,255,.08)}
+.rv-ev time{font:500 11px/1.5 var(--mono);color:var(--mut);flex:none}
+.rv-ev::before{content:"";flex:none;width:7px;height:7px;margin-top:5px;border-radius:50%;background:#9fd0ea}
+.rv-ev.wa::before{background:#25D366}.rv-ev.tarde::before{background:#FF7A45}.rv-ev.llega::before{background:#FFB547}
+.rv-ev.mesa::before,.rv-ev.servido::before{background:#D9EE2C}.rv-ev.pago::before{background:#7FD4F5}.rv-ev.moto::before,.rv-ev.entregado::before{background:#ff6b6b}
+@keyframes rvEv{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (max-width:1080px){.rv{grid-template-columns:1fr}.rv-side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.rv-feed-h{display:none}.rv-feed{max-height:250px}}
+@media (max-width:860px){.rv-stage{height:min(560px,76svh)}.rv-dia{display:none}.rv-live{font-size:11px;padding:6px 10px}.rv-side{grid-template-columns:1fr}.rv-hint{display:none}.rv-bar{left:8px;right:8px;bottom:8px;padding:9px 10px}.rv-bar p{font-size:12.5px}.rv-feed{max-height:220px}}
+@media (prefers-reduced-motion:reduce){.rv-live i,.rv-bar.nuevo,.rv-ev{animation:none}}
+
 /* ---------- Construcción: render interactivo del proyecto ---------- */
 .s-proyecto{position:relative;padding:clamp(80px,12vh,140px) 0;background:radial-gradient(900px 520px at 30% 20%,rgba(70,120,190,.28),transparent 60%),radial-gradient(700px 500px at 85% 90%,rgba(255,197,61,.10),transparent 60%),#050b18;overflow:hidden}
 .pj-wrap{width:min(1240px,92vw);margin:0 auto;display:flex;flex-direction:column;gap:clamp(28px,5vh,48px)}

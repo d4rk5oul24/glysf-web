@@ -434,6 +434,7 @@ _IC = {
  'reporte':'<path d="M6 2.5h8l4.5 4.5v14.5H6z"/><path d="M14 2.5V7h4.5M9 12h6M9 15.5h6M9 19h3"/>',
  'chat':'<path d="M20.5 12a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.1-4.2A8.5 8.5 0 1 1 20.5 12z"/><path d="M8.5 10.5h7M8.5 14h4.5"/>',
  'mas':'<path d="M12 5v14M5 12h14"/>',
+ 'vivo':'<circle cx="12" cy="12" r="2.4"/><path d="M8 8a5.6 5.6 0 0 0 0 8M16 8a5.6 5.6 0 0 1 0 8M5.2 5.2a9.6 9.6 0 0 0 0 13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6"/>',
 }
 def ic(k): return f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_IC[k]}</svg>'
 def ic_op(t):
@@ -445,6 +446,21 @@ def ic_op(t):
                   (('vencimiento','término','termino','mantenimiento'),'reloj')):
         if any(w in t for w in ws): return k
     return 'lista'
+
+# ---------- Restaurante: la sala en 3D funcionando sola (restaurante3d.js) ----------
+EN_VIVO = ('<div class="rv">'
+  '<div class="rv-stage">'
+  '<canvas class="rv-3d" role="img" aria-label="Sala 3D de ejemplo de Restaurante La Brasa: los clientes llegan, piden desde el móvil, la cocina prepara, el mesero sirve y los domicilios salen en moto. Arrastra para girarla."></canvas>'
+  '<p class="rv-live"><i aria-hidden="true"></i><span class="rv-dia">Sábado </span>en directo · <b class="rv-clock">20:48</b></p>'
+  '<div class="rv-ctl"><button type="button" class="rv-pause" aria-pressed="false">Pausar</button><button type="button" class="rv-speed" aria-label="Velocidad">×1</button></div>'
+  '<div class="rv-bar"><p><time class="rv-bar-t">20:48</time><span class="rv-bar-tx"></span></p><div class="rv-bar-btns"></div></div>'
+  '<p class="rv-hint" aria-hidden="true">Arrastra para girar</p>'
+  '</div>'
+  '<div class="rv-side">'
+  '<div class="rv-kpis"><div><small>Mesas ocupadas</small><b data-k="mesas">3/8</b></div><div><small>Personas en sala</small><b data-k="sala">9</b></div>'
+  '<div><small>Pedidos hoy</small><b data-k="pedidos">86</b></div><div><small>Ventas hoy</small><b data-k="ventas">$3.870.000</b></div></div>'
+  '<p class="rv-feed-h">Lo que va pasando</p><ol class="rv-feed"></ol>'
+  '</div></div>')
 
 def panel(k, n):
     m = n['meter']
@@ -497,11 +513,15 @@ def panel(k, n):
     hoy = ''.join(f'<li>{E(l)}</li>' for l in n['reporte'][:3])
     inicio = (f'<div class="cp-greet"><p class="cp-g1">Buenas tardes</p><p class="cp-muted">¿Qué quieres revisar hoy?</p></div><div class="cp-tiles">{tiles}</div>'
               f'<div class="cp-today" data-at=".6"><p class="cp-today-h"><b>Hoy en {E(n["su"])}</b><button type="button" data-v="rp">Ver reporte</button></p><ul>{hoy}</ul></div>')
-    views = f'<div class="cp-view" data-view="in" data-title="Inicio">{inicio}</div>' + ''.join(f'<div class="cp-view" data-view="{v}" data-title="{E(t)}" hidden>{b}</div>' for v, t, b in vistas)
+    vivo = k == 'resto'
+    if vivo:
+        nav = nav.replace('data-v="in" aria-pressed="true"', 'data-v="in" aria-pressed="false"')
+        nav = f'<button type="button" data-v="vv" aria-pressed="true">{ic("vivo")}<span>En vivo</span></button>' + nav
+    views = (f'<div class="cp-view" data-view="vv" data-title="En vivo">{EN_VIVO}</div>' if vivo else '') + f'<div class="cp-view" data-view="in" data-title="Inicio"{" hidden" if vivo else ""}>{inicio}</div>' + ''.join(f'<div class="cp-view" data-view="{v}" data-title="{E(t)}" hidden>{b}</div>' for v, t, b in vistas)
     return (f'<div class="cp" role="region" aria-label="Panel de ejemplo de {E(n["bot_nombre"])}">'
             f'<aside class="cp-side"><div class="cp-logo"><span>{E(sigla)}</span></div><nav class="cp-nav" aria-label="Secciones del panel de ejemplo">{nav}</nav>'
             f'<p class="cp-user"><span>{E(n["bot_nombre"])}</span><small>Datos de ejemplo</small></p></aside>'
-            f'<div class="cp-main"><div class="cp-top"><div><p class="cp-h" aria-live="polite">Inicio</p><p class="cp-muted">Hoy · actualizado hace 1 min</p></div>'
+            f'<div class="cp-main"><div class="cp-top"><div><p class="cp-h" aria-live="polite">{"En vivo" if vivo else "Inicio"}</p><p class="cp-muted">Hoy · actualizado hace 1 min</p></div>'
             f'<span class="cp-btn">{ic("mas")}Registrar</span><i class="cp-dot" title="En línea"></i></div>{views}</div></div>')
 
 # ---------- Construcción: render interactivo del proyecto (elige el apto y míralo por dentro) ----------
@@ -637,10 +657,10 @@ def pagina(k, n):
 <link rel="preconnect" href="https://images.unsplash.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@500&amp;display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&amp;text=lysf&amp;display=swap">
-<link rel="stylesheet" href="/negocio.css?v=15">
+<link rel="stylesheet" href="/negocio.css?v=16">
 <script src="/negocio.js?v=14" defer></script>
 <script src="/site.js?v=3" defer></script>
-</head>
+{'<script src="/restaurante3d.js?v=1" defer></script>' + chr(10) if k == 'resto' else ''}</head>
 <body style="--acc:{n['acc']}">
 <!-- Página generada por herramientas/generar_negocios.py: edita allá, no aquí. -->
 <svg width="0" height="0" class="sr" aria-hidden="true"><symbol id="g" viewBox="164 120 234 380"><circle cx="280" cy="262" r="92" fill="none" stroke="currentColor" stroke-width="44"/><path d="M372 168 V 372 Q372 462 280 462 H 236" fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round"/><circle cx="372" cy="150" r="22" fill="currentColor"/><circle cx="214" cy="462" r="22" fill="currentColor"/></symbol></svg>
