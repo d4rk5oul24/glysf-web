@@ -214,7 +214,7 @@ function arrowTabs(list){list.addEventListener('keydown',e=>{const t=[...list.qu
 function selectTab(list,panel,ix){[...list.querySelectorAll('[role=tab]')].forEach((b,i)=>{const on=i===ix;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on)panel.setAttribute('aria-labelledby',b.id);});}
 /* ---------- Resultados: números que cuentan y barras que se llenan al aparecer ---------- */
 (()=>{const box=document.getElementById('imp');if(!box)return;const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const run=()=>{box.classList.add('on');box.querySelectorAll('.imp-n').forEach(n=>{const to=+n.dataset.to,pre=n.dataset.pre||'';if(red){n.textContent=pre+to;return;}
+ const run=()=>{box.classList.add('on');box.querySelectorAll('.imp-n').forEach(n=>{const to=+n.dataset.to,pre=n.dataset.pre||'';if(red){n.textContent=pre+to;return;}n.textContent=pre+'0';
   const t0=performance.now(),d=1400;const f=t=>{const k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,3);n.textContent=pre+Math.round(to*e);if(k<1)requestAnimationFrame(f);};requestAnimationFrame(f);});};
  if(!('IntersectionObserver' in window))return run();
  const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){io.disconnect();run();}},{threshold:.3});io.observe(box);})();

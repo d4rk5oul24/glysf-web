@@ -715,3 +715,19 @@ body.sub main{flex:1}
 @media (max-width:860px){.pf-list{grid-template-columns:1fr;gap:12px}.pf-list::before{left:27px;right:auto;top:20px;bottom:20px;width:2px;height:auto;transform-origin:top;animation-name:pfline2;transform:scaleY(0)}.pf-list li{flex-direction:row;align-items:center}.pf-n{flex:none;width:52px;height:52px}}
 @keyframes pfline2{to{transform:scaleY(1)}}
 @media (prefers-reduced-motion:reduce){.pf-list::before{animation:none;transform:none}.pf-list li{animation:none;opacity:1}}
+
+/* Casos reales y por qué Glysf */
+#casos{color:var(--white)}
+.casos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:28px}
+.caso{padding:26px 26px 24px;border-radius:22px}
+.caso-tag{font:500 12.5px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--a2);margin-bottom:12px}
+.caso h3{font:400 24px/1.25 var(--serif);color:var(--white);margin-bottom:14px}
+.caso ul{margin:0;padding-left:18px;color:var(--fog);font-size:15.5px;display:grid;gap:6px}
+.casos-note{margin-top:14px;color:var(--mist)}
+.porque-t{font:400 28px/1.2 var(--serif);color:var(--white);margin:44px 0 16px}
+.porque{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.porque li{display:flex;flex-direction:column;gap:6px;padding:18px;border:1px solid var(--lineD);border-radius:18px}
+.porque b{font-weight:500;color:var(--white)}
+.porque span{font-size:14.5px;color:var(--mist);line-height:1.5}
+@media (max-width:900px){.casos-grid{grid-template-columns:1fr}.porque{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.porque{grid-template-columns:1fr}.caso h3{font-size:21px}}
