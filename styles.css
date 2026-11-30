@@ -725,27 +725,24 @@ body.sub main{flex:1}
 .caso ul{margin:0;padding-left:18px;color:var(--fog);font-size:15.5px;display:grid;gap:6px}
 .casos-note{margin-top:14px;color:var(--mist)}
 .casos-grid>.caso{grid-column:1/-1}
-.caso-top{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.4fr);gap:34px;padding:34px}
-.caso-top h3{font-size:30px;line-height:1.2}
-.caso-txt{color:var(--fog);font-size:16px;line-height:1.6;margin:0 0 18px}
-.caso-chips{list-style:none;padding:0!important;display:flex!important;flex-wrap:wrap;gap:8px!important}
-.caso-chips li{font:500 12.5px/1 var(--mono);color:var(--white);background:rgba(126,224,195,.12);border:1px solid rgba(126,224,195,.3);padding:7px 11px;border-radius:999px}
-.caso-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-content:start}
-.caso-cols>div{border-top:1px solid var(--lineD);padding-top:16px}
-.caso-cols h4{font:600 13px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--a2);margin:0 0 10px}
-.caso-cols ul{font-size:15px}
-.caso-shots{grid-column:1/-1;margin:6px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.42fr);gap:16px;align-items:center}
-.shot{border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px -24px rgba(0,0,0,.7);background:#dff0ff}
-.shot img{display:block;width:100%;height:auto}
-.shot-phone{border-radius:24px;border:5px solid #0B1F4B;outline:1px solid rgba(255,255,255,.18)}
-.caso-shots figcaption{grid-column:1/-1;color:var(--mist);font-size:13.5px;margin-top:2px}
+.caso-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:40px;align-items:center;padding:38px}
+.caso-logo{display:block;width:132px;height:auto;margin:0 0 18px -9px}
+.caso-top h3{font-size:30px;line-height:1.2;margin-bottom:22px}
+.caso-feats{list-style:none;padding:0!important;display:grid!important;grid-template-columns:1fr 1fr;gap:10px 18px!important}
+.caso-feats li{position:relative;padding-left:26px;color:var(--fog);font-size:15.5px;line-height:1.35}
+.caso-feats li::before{content:"";position:absolute;left:0;top:2px;width:16px;height:16px;border-radius:50%;background:rgba(126,224,195,.16);box-shadow:inset 0 0 0 1px rgba(126,224,195,.45)}
+.caso-feats li::after{content:"";position:absolute;left:5px;top:6px;width:6px;height:4px;border-left:2px solid var(--a2);border-bottom:2px solid var(--a2);transform:rotate(-45deg)}
+.caso-media{position:relative;margin:0;padding:0 0 34px 0}
+.caso-media .m-web{display:block;width:88%;height:auto;border-radius:14px;border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 70px -28px rgba(0,0,0,.8)}
+.caso-media .m-phone{position:absolute;right:0;bottom:22px;width:27%;height:auto;border-radius:22px;border:5px solid #0B1F4B;outline:1px solid rgba(255,255,255,.2);box-shadow:0 30px 60px -20px rgba(0,0,0,.85)}
+.caso-media figcaption{position:absolute;left:0;bottom:0;color:var(--mist);font-size:13px}
 .porque-t{font:400 28px/1.2 var(--serif);color:var(--white);margin:44px 0 16px}
 .porque{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .porque li{display:flex;flex-direction:column;gap:6px;padding:18px;border:1px solid var(--lineD);border-radius:18px}
 .porque b{font-weight:500;color:var(--white)}
 .porque span{font-size:14.5px;color:var(--mist);line-height:1.5}
-@media (max-width:900px){.casos-grid{grid-template-columns:1fr}.caso-top{grid-template-columns:1fr;gap:24px;padding:26px}.caso-shots{grid-template-columns:1fr 1fr}.shot-phone{grid-row:span 2;align-self:stretch}.shot-phone img{height:100%;object-fit:cover;object-position:top}.porque{grid-template-columns:1fr 1fr}}
-@media (max-width:560px){.porque{grid-template-columns:1fr}.caso h3{font-size:21px}.caso-cols{grid-template-columns:1fr}.caso-shots{grid-template-columns:1fr .62fr}.caso-shots .shot-web+.shot-web{display:none}}
+@media (max-width:900px){.casos-grid{grid-template-columns:1fr}.caso-top{grid-template-columns:1fr;gap:28px;padding:26px}.porque{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.porque{grid-template-columns:1fr}.caso h3{font-size:21px}.caso-top h3{font-size:24px}.caso-feats{grid-template-columns:1fr}}
 
 /* ===== Rediseño de claridad (nov 2026): precio visible, pasos, planes y garantías ===== */
 .price-chip{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;margin:22px 0 4px;padding:10px 16px;border-radius:14px;border:1px solid rgba(126,224,195,.35);background:rgba(126,224,195,.08);color:var(--fog);font-size:16px}
