@@ -657,7 +657,7 @@ def pagina(k, n):
 <link rel="preconnect" href="https://images.unsplash.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@500&amp;display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&amp;text=lysf&amp;display=swap">
-<link rel="stylesheet" href="/negocio.css?v=16">
+<link rel="stylesheet" href="/negocio.css?v=17">
 <script src="/negocio.js?v=14" defer></script>
 <script src="/site.js?v=3" defer></script>
 <script src="/envivo3d.js?v=3" defer></script>
@@ -750,7 +750,8 @@ def pagina(k, n):
 <div class="bg"><div class="photo still" data-src="{foto}"></div><div class="veil strong"></div></div>
 <div class="final-in">
 <h2 id="t-final" class="giant-2"><em>{E(n['final'][0])}</em> {E(n['final'][1])}</h2>
-<p class="sub">Guíate por este ejemplo: dinos qué parte quieres para {E(n['su'])} y te enviamos la cotización.</p>
+<p class="sub">Guíate por este ejemplo: dinos qué parte quieres para {E(n['su'])} y te enviamos el precio exacto.</p>
+<p class="desde">Planes desde <b>$800.000</b> de instalación y <b>$180.000</b> al mes. <a href="/#planes">Ver planes y precios</a></p>
 {contacto(n)}
 <p class="note">Datos de ejemplo. Fotos: <a href="https://unsplash.com" rel="noopener">Unsplash</a>.</p>
 </div>

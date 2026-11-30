@@ -477,3 +477,7 @@ em{font-family:var(--serif);font-style:italic;font-weight:400}
 @view-transition{navigation:auto}
 .top{view-transition-name:barra}.biztabs{view-transition-name:pestanas}
 @media (max-width:960px){.pj{grid-template-columns:minmax(0,1fr)}}.pj-thumbs{flex-wrap:wrap}.pj-thumbs[hidden]{display:none}
+/* Precio de referencia en el cierre de cada oficio */
+.desde{margin:16px auto 0;max-width:46ch;color:var(--fog);font-size:16px}
+.desde b{color:#fff;font-weight:600}
+.desde a{color:#fff;text-underline-offset:4px;white-space:nowrap;margin-left:4px}

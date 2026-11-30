@@ -731,3 +731,67 @@ body.sub main{flex:1}
 .porque span{font-size:14.5px;color:var(--mist);line-height:1.5}
 @media (max-width:900px){.casos-grid{grid-template-columns:1fr}.porque{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.porque{grid-template-columns:1fr}.caso h3{font-size:21px}}
+
+/* ===== Rediseño de claridad (nov 2026): precio visible, pasos, planes y garantías ===== */
+.price-chip{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;margin:22px 0 4px;padding:10px 16px;border-radius:14px;border:1px solid rgba(126,224,195,.35);background:rgba(126,224,195,.08);color:var(--fog);font-size:16px}
+.price-chip span{font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--a2);margin-right:4px}
+.price-chip b{color:#fff;font-weight:600}
+.btn.outline-w{border-color:rgba(255,255,255,.55);color:#fff;background:transparent}
+.btn.outline-w:hover{background:rgba(255,255,255,.08);border-color:#fff}
+
+/* Cómo funciona */
+.steps4{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;counter-reset:none}
+.steps4 li{display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:18px;border:1px solid var(--lineD);background:rgba(255,255,255,.025)}
+.st-n{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--a1);color:var(--night);font:500 20px var(--serif)}
+.steps4 b{font:400 23px/1.2 var(--serif);color:#fff}
+.steps4 span:not(.st-n){color:var(--fog);font-size:15.5px;line-height:1.55;flex:1}
+.steps4 em{font-style:normal;font:500 12px/1.2 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--a2)}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.who-col{padding:24px;border-radius:18px;border:1px solid var(--lineD)}
+.who-col.us{background:rgba(143,179,255,.07);border-color:rgba(143,179,255,.3)}
+.who h3{font:400 24px/1.2 var(--serif);color:#fff;margin-bottom:12px}
+.who ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.who li{position:relative;padding-left:26px;color:var(--fog);font-size:15.5px}
+.who li::before{content:"";position:absolute;left:2px;top:.45em;width:12px;height:7px;border-left:2px solid var(--a2);border-bottom:2px solid var(--a2);transform:rotate(-45deg)}
+
+/* Planes */
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.plan{display:flex;flex-direction:column;gap:12px;padding:28px 26px 26px;border-radius:22px}
+.plan.pop{border-color:rgba(126,224,195,.6);box-shadow:0 0 0 1px rgba(126,224,195,.35),0 30px 80px -30px rgba(126,224,195,.35)}
+.plan-badge{align-self:flex-start;font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--night);background:var(--a2);padding:7px 10px;border-radius:999px}
+.plan-name{font:400 34px/1 var(--serif);color:#fff}
+.plan-for{color:var(--fog);font-size:15.5px;min-height:1.6em}
+.plan-price{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--lineD)}
+.plan-price small{color:var(--mist);font-size:14px}
+.plan-price b{font:600 22px/1 var(--sans);color:#fff;font-variant-numeric:tabular-nums}
+.plan ul{margin:6px 0 8px;padding:0;list-style:none;display:grid;gap:9px;flex:1}
+.plan li{position:relative;padding-left:24px;color:var(--fog);font-size:15px;line-height:1.5}
+.plan li::before{content:"";position:absolute;left:2px;top:.5em;width:11px;height:6px;border-left:2px solid var(--a2);border-bottom:2px solid var(--a2);transform:rotate(-45deg)}
+.plan .btn{width:100%}
+.pilot{margin-top:18px;padding:18px 22px;border-radius:16px;background:rgba(255,210,122,.09);border:1px solid rgba(255,210,122,.4);color:var(--fog);font-size:16px}
+.pilot b{color:#fff;font-weight:600}
+.costs-t{font:400 28px/1.2 var(--serif);color:#fff;margin:44px 0 16px}
+.costs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.costs li{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--lineD);border-radius:18px}
+.costs b{color:#fff;font-weight:500}
+.costs span{font-size:15px;color:var(--mist);line-height:1.55}
+
+/* Ejemplos: botón para ver el resto */
+.biz-morebtn{grid-column:1/-1;justify-self:center;margin:6px 0 4px}
+
+/* Quiénes somos y cierre */
+#nosotros,#casos,#como,#planes,#contacto{color:#fff}
+.about-links{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:18px}
+.about-links a{color:var(--a1);text-underline-offset:4px;padding:6px 0}
+.about-links a:hover{color:#fff}
+.cta-final{text-align:center}
+.cta-final .lead{margin:16px auto 28px}
+.cta-num{margin-top:18px;color:var(--mist);font-size:15px}
+
+@media (max-width:1080px){.steps4{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){.plans{grid-template-columns:1fr;max-width:560px}.costs{grid-template-columns:1fr}.who{grid-template-columns:1fr}}
+@media (max-width:560px){.steps4{grid-template-columns:1fr}.plan{padding:24px 20px}.price-chip{font-size:15px}}
+.price-chip{display:block;max-width:max-content}
+.price-chip span{display:block;margin:0 0 6px}
+.plan{position:relative}
+.plan-badge{position:absolute;top:-13px;left:26px}

@@ -3,8 +3,8 @@ var AG=[
  {n:'Recepción',c:'#8FB3FF',home:'tChat',slot:0},{n:'Agenda',c:'#7EE0C3',home:'tCal',slot:0},{n:'Cobros',c:'#F5A3C7',home:'tPay',slot:0},
  {n:'Inventario',c:'#FFD27A',home:'tInv',slot:0},{n:'Reportes',c:'#FF9F6B',home:'tRep',slot:0},{n:'Ventas',c:'#7FD4F5',home:'tChat',slot:1}];
 var H={timers:[],t0:0,done:0,running:false,visible:true,first:true,cursors:[]};
-var HROWS=['5:00 p. m.','6:00 p. m.','7:00 p. m.','8:00 p. m.'];
-var HINV=[['Pelotas',40,'tubos',8],['Raquetas',12,'und',9],['Bebidas',96,'und',58]];
+var HROWS=['9:00 a. m.','11:00 a. m.','3:00 p. m.','5:00 p. m.'];
+var HINV=[['Producto 1',40,'und',8],['Insumos',60,'und',20],['Bebidas',96,'und',58]];
 var HLOOP=8000; // un ciclo completo dura 8 s y vuelve a empezar
 var RM=matchMedia('(prefers-reduced-motion: reduce)');
 function hq(id){return document.getElementById(id);}
@@ -19,13 +19,13 @@ function hHome(i){var a=AG[i],d=H.cursors[i],t=hq(a.home);if(!hShown(t)){d.hidde
  var p=hPos(t),x=p.x+p.w-14-d._lw-12;if(a.slot){var o=H.cursors[AG.findIndex(function(b,j){return b.home===a.home&&j!==i;})];x-=(o?o._lw:70)+24;}
  hMove(d,x,p.y+3);}
 function hBuild(){
- var cal=hq('hCal');cal.replaceChildren(hel('span'));['Cancha 1','Cancha 2','Cancha 3'].forEach(function(c){cal.append(hel('span','ch',c));});
+ var cal=hq('hCal');cal.replaceChildren(hel('span'));['Lun','Mar','Mié'].forEach(function(c){cal.append(hel('span','ch',c));});
  HROWS.forEach(function(r,i){cal.append(hel('span','ct',r));for(var j=0;j<3;j++){var s=hel('span','cs');s.id='hs'+i+j;cal.append(s);}});
  hq('hChat').replaceChildren(hel('div','hlist'));hSlots('hPayList',3);hq('hRep').replaceChildren();hSlots('hLog',3);
- hq('hPay').textContent='$0';hq('hPay')._v=0;
+ hq('hPay').textContent=hMoney(120000);hq('hPay')._v=120000;
  var inv=hq('hInv');inv.replaceChildren();HINV.forEach(function(x,i){var r=hel('div','ir');r.id='hi'+i;var b=hel('div','bar');b.append(hel('i'));r.append(hel('span',null,x[0]),hel('span','q',x[1]+' '+x[2]),b);inv.append(r);});
  inv.append(hel('div','note'));
- hChat('c','¿Hay cancha hoy a las 6?');
+ hChat('c','¿Tienen cita mañana a las 9?');
  var cs=hq('hCursors');cs.replaceChildren();H.cursors=AG.map(function(a){var d=hel('div','cur');d.style.setProperty('--c',a.c);
   d.innerHTML='<svg viewBox="0 0 16 18"><path d="M1 1l13 7-6 1.5L5 16z" fill="'+a.c+'" stroke="#06112E" stroke-width="1.2" stroke-linejoin="round"/></svg>';
   var lb=hel('span',null,a.n);d.append(lb);cs.append(d);return d;});
@@ -52,25 +52,25 @@ function hPay(name,v){var p=hq('hPay');var from=p._v,to=from+v,t0=performance.no
 function hInv(i,to,low){var r=hq('hi'+i),x=HINV[i];r.querySelector('.bar i').style.width=Math.max(5,to/x[1]*100)+'%';r.querySelector('.q').textContent=to+' '+x[2];if(low){r.classList.add('low');hq('hInv').querySelector('.note').textContent='Pedido de '+x[0].toLowerCase()+' enviado al proveedor';}}
 function hRep(text){hq('hRep').append(hel('li',null,text));}
 function hSay(c,b){hChat('c',c);if(!H.running){hChat('b',b);return;}H.timers.push(setTimeout(function(){hChat('b',b);},350));}
-// [ms, agente, mosaico, acción, registro]. El chat y la agenda cuentan la misma historia (cancha 1, 6 p. m.).
+// [ms, agente, mosaico, acción, registro]. Negocio genérico: el chat y la agenda cuentan la misma historia (martes, 9 a. m.).
 var HT=[
- [0,0,'tChat',function(){hChat('b','Sí: cancha 1 a las 6:00 p. m. ¿Te la reservo?');},'respondió en 3 s'],
- [550,1,'hs10',function(){hBook(1,0,1,'Andrés M.');},'reservó cancha 1, 6 p. m.'],
- [900,2,'tPay',function(){hPay('Andrés M.',100000);},'cobró la reserva'],
- [1150,3,'hi0',function(){hInv(0,26);},'descontó pelotas'],
- [1550,5,'tChat',function(){hSay('¿Cuánto valen las clases?','$40.000 por persona. Martes y jueves, 7 p. m.');},'envió precios'],
- [1850,1,'hs21',function(){hBook(2,1,1,'Clase');},'abrió clase grupal'],
- [2250,0,'tChat',function(){hSay('Dale, resérvala','Listo. Te envío el link de pago.');},'cerró una reserva'],
- [2450,1,'hs01',function(){hBook(0,1,1,'Laura P.');},'reservó cancha 2, 5 p. m.'],
- [2800,2,'tPay',function(){hPay('Laura P.',100000);},'cobró la reserva'],
- [3000,3,'hi0',function(){hInv(0,8,true);},'pidió pelotas al proveedor'],
- [3400,5,'hs32',function(){hBook(3,2,5,'Torneo');},'vendió un torneo'],
- [3650,2,'tPay',function(){hPay('Torneo',240000);},'cobró el torneo'],
- [4000,1,'hs20',function(){hBook(2,0,1,'Juan D.');},'reservó cancha 1, 7 p. m.'],
+ [0,0,'tChat',function(){hChat('b','Sí: mañana martes a las 9:00 a. m. ¿Te la aparto?');},'respondió en 3 s'],
+ [550,1,'hs01',function(){hBook(0,1,1,'Andrés M.');},'agendó martes, 9 a. m.'],
+ [900,2,'tPay',function(){hPay('Andrés M.',50000);},'registró el anticipo'],
+ [1150,3,'hi0',function(){hInv(0,26);},'descontó del inventario'],
+ [1550,5,'tChat',function(){hSay('¿Cuánto vale y dónde quedan?','$50.000. Te envío la ubicación.');},'envió precio y ubicación'],
+ [1850,1,'hs21',function(){hBook(2,1,1,'Laura P.');},'agendó martes, 3 p. m.'],
+ [2250,0,'tChat',function(){hSay('Dale, apártame la de las 3','Listo. Te envío el link de pago.');},'cerró una venta'],
+ [2450,1,'hs12',function(){hBook(1,2,1,'Camila R.');},'agendó miércoles, 11 a. m.'],
+ [2800,2,'tPay',function(){hPay('Laura P.',50000);},'registró un pago'],
+ [3000,3,'hi0',function(){hInv(0,8,true);},'pidió al proveedor'],
+ [3400,5,'hs30',function(){hBook(3,0,5,'Entrega');},'vendió un pedido grande'],
+ [3650,2,'tPay',function(){hPay('Pedido',240000);},'cobró el pedido'],
+ [4000,1,'hs32',function(){hBook(3,2,1,'Juan D.');},'agendó miércoles, 5 p. m.'],
  [4250,3,'hi2',function(){hInv(2,41);},'actualizó bebidas'],
- [4600,4,'tRep',function(){hRep('Ocupación de hoy: 82%');},'calculó la ocupación'],
- [5000,4,'tRep',function(){hRep('Ingresos: $440.000');},'sumó los ingresos'],
- [5400,4,'tRep',function(){hRep('Pelotas: pedido en camino');},'envió el reporte al dueño']];
+ [4600,4,'tRep',function(){hRep('Agenda de la semana: 82% llena');},'calculó la ocupación'],
+ [5000,4,'tRep',function(){hRep('Pagos de hoy: $460.000');},'sumó los pagos'],
+ [5400,4,'tRep',function(){hRep('Producto 1: pedido en camino');},'envió el reporte al dueño']];
 function hTarget(d,id){var t=hq(id);if(!hShown(t))return;var p=hPos(t);
  var k=H.cursors.indexOf(d)%2;hMove(d,p.x+p.w*((k?.58:.14)+Math.random()*.14),p.y+Math.min(p.h*.55,48+Math.random()*16)+(k?30:0));}
 function hRun(){hClear();H.running=true;hBuild();H.t0=performance.now();H.done=0;
@@ -371,8 +371,10 @@ $('modReplay').onclick=()=>renderMods();
 function otro(){const d=el('div','biz-other');d.innerHTML='<div><strong>¿Tu negocio no está aquí?</strong><span>Cuéntanos qué tareas quieres automatizar y te enviamos una cotización.</span></div><div class="bo-btns"><a class="btn wa-btn" data-wa="Hola, mi negocio no está en la lista de ejemplos de Glysf. Quiero contarles qué me gustaría automatizar." href="https://wa.me/573103102908" target="_blank" rel="noopener">Escríbenos por WhatsApp</a><a class="btn mail-btn" href="mailto:grupolysf@gmail.com?subject=Mi%20negocio%20no%20est%C3%A1%20en%20la%20lista">Escríbenos un correo</a></div>';return d;}
 // Negocios que solo tienen página inmersiva (sin demo en pestañas)
 const EXTRA=[['/futbol.html','Canchas de fútbol','Reservas, anticipos y torneos','1487466365202-1afdb86c764e'],['/voley.html','Canchas de vóley','Cancha, escuela y mensualidades','1547347298-4074fc3086f0'],['/muebleria.html','Mueblerías','Catálogo, pedidos y entregas','1703250151890-9d299b88e886'],['/administracion.html','Administración de conjuntos','Cuotas, zonas comunes y PQRS','1657383543368-7d929944be6a'],['/inmobiliaria.html','Inmobiliarias y agentes','Leads, visitas y arriendos','1741156386380-0236c72eb6f9'],['/paginas-web.html','Páginas web','Sitios con chatbot, reservas y pagos','1680016661694-1cd3faf31c3a'],['/contable.html','Firmas contables','Soportes, conciliaciones y cierre','1772588627474-ae6acc69ac42'],['/abogados.html','Firmas de abogados','Consultas, expedientes y términos','1752697589029-0fd0ce96a395'],['/logistica.html','Logística','Pedidos, rutas y novedades','1645736315000-6f788915923b'],['/manufactura.html','Manufactura','Producción y relevos de turno','1787422429941-b1966d776195'],['/ecommerce.html','eCommerce','Catálogo, pedidos y envíos','1781899710894-f9ecfea088f3']];
+function masBtn(){const b=el('button','biz-morebtn btn outline-w','Ver '+EXTRA.length+' negocios más');b.type='button';
+ b.onclick=()=>{document.querySelectorAll('.biz-more').forEach(x=>x.hidden=false);b.remove();const f=document.querySelector('.biz-more');if(f)f.focus();};return b;}
 $('bizGrid').replaceChildren(...Object.keys(SECT).map(k=>{const s=SECT[k];const a=el('a','biz dark');a.href=PAGINA[k]||'#/negocio/'+k;
- const bg=el('div','bizbg');bg.innerHTML=photoBg(k,800);const tx=el('div','biztx');tx.append(el('strong',null,s.name),el('span',null,s.card));a.append(bg,tx);return a;}),...EXTRA.map(([href,name,card,photo])=>{const a=el('a','biz dark');a.href=href;const bg=el('div','bizbg');bg.innerHTML=`<div class="pwrap"><div class="photo" style="background-image:url('https://images.unsplash.com/photo-${photo}?auto=format&fit=crop&w=800&q=70')"></div></div><div class="shade"></div>`;const tx=el('div','biztx');tx.append(el('strong',null,name),el('span',null,card));a.append(bg,tx);return a;}),otro());
+ const bg=el('div','bizbg');bg.innerHTML=photoBg(k,800);const tx=el('div','biztx');tx.append(el('strong',null,s.name),el('span',null,s.card));a.append(bg,tx);return a;}),...EXTRA.map(([href,name,card,photo])=>{const a=el('a','biz dark biz-more');a.hidden=true;a.href=href;const bg=el('div','bizbg');bg.innerHTML=`<div class="pwrap"><div class="photo" style="background-image:url('https://images.unsplash.com/photo-${photo}?auto=format&fit=crop&w=800&q=70')"></div></div><div class="shade"></div>`;const tx=el('div','biztx');tx.append(el('strong',null,name),el('span',null,card));a.append(bg,tx);return a;}),masBtn(),otro());
 
 /* ---------- Navegación ---------- */
 let inSector=false;
