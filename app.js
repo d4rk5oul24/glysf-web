@@ -4,7 +4,7 @@ var AG=[
  {n:'Inventario',c:'#FFD27A',home:'tInv',slot:0},{n:'Reportes',c:'#FF9F6B',home:'tRep',slot:0},{n:'Ventas',c:'#7FD4F5',home:'tChat',slot:1}];
 var H={timers:[],t0:0,done:0,running:false,visible:true,first:true,cursors:[]};
 var HROWS=['9:00 a. m.','11:00 a. m.','3:00 p. m.','5:00 p. m.'];
-var HINV=[['Producto 1',40,'und',8],['Insumos',60,'und',20],['Bebidas',96,'und',58]];
+var HINV=[['Tinte 7.1',40,'tubos',8],['Shampoo',60,'und',20],['Keratina',24,'frascos',6]];
 var HLOOP=8000; // un ciclo completo dura 8 s y vuelve a empezar
 var RM=matchMedia('(prefers-reduced-motion: reduce)');
 function hq(id){return document.getElementById(id);}
@@ -25,7 +25,8 @@ function hBuild(){
  hq('hPay').textContent=hMoney(120000);hq('hPay')._v=120000;
  var inv=hq('hInv');inv.replaceChildren();HINV.forEach(function(x,i){var r=hel('div','ir');r.id='hi'+i;var b=hel('div','bar');b.append(hel('i'));r.append(hel('span',null,x[0]),hel('span','q',x[1]+' '+x[2]),b);inv.append(r);});
  inv.append(hel('div','note'));
- hChat('c','¿Tienen cita mañana a las 9?');
+ hChat('c','Hola, ¿cuánto vale el tinte?');hChat('b','El tinte vale $80.000 e incluye lavado y secado.');hChat('c','¿Tienen cita mañana a las 9?');
+ hRep('Ayer: 14 citas y $1.120.000 en ventas');hRep('Mañana: agenda al 80%');
  var cs=hq('hCursors');cs.replaceChildren();H.cursors=AG.map(function(a){var d=hel('div','cur');d.style.setProperty('--c',a.c);
   d.innerHTML='<svg viewBox="0 0 16 18"><path d="M1 1l13 7-6 1.5L5 16z" fill="'+a.c+'" stroke="#06112E" stroke-width="1.2" stroke-linejoin="round"/></svg>';
   var lb=hel('span',null,a.n);d.append(lb);cs.append(d);return d;});
@@ -34,7 +35,7 @@ function hBuild(){
  AG.forEach(function(a,i){hHome(i);});void cs.offsetWidth;cs.classList.remove('still');
  hStatus(0);
 }
-function hStatus(n){var s=hq('hStatus');s.classList.toggle('done',n>=HT.length);s.replaceChildren();
+function hStatus(n){var s=hq('hStatus');if(!s)return;s.classList.toggle('done',n>=HT.length);s.replaceChildren();
  var dots=hel('span','dots');AG.forEach(function(a){var i=hel('i');i.style.setProperty('--c',a.c);dots.append(i);});
  s.append(dots,hel('span','ag',AG.length+' agentes'),hel('span','n',n+'/'+HT.length+' tareas'),hel('span','st',n>=HT.length?'día cerrado':'trabajando'));}
 // Listas de filas fijas: lo nuevo entra arriba y el resto baja cambiando solo el contenido, no la geometría (sin CLS).
@@ -56,21 +57,20 @@ function hSay(c,b){hChat('c',c);if(!H.running){hChat('b',b);return;}H.timers.pus
 var HT=[
  [0,0,'tChat',function(){hChat('b','Sí: mañana martes a las 9:00 a. m. ¿Te la aparto?');},'respondió en 3 s'],
  [550,1,'hs01',function(){hBook(0,1,1,'Andrés M.');},'agendó martes, 9 a. m.'],
- [900,2,'tPay',function(){hPay('Andrés M.',50000);},'registró el anticipo'],
- [1150,3,'hi0',function(){hInv(0,26);},'descontó del inventario'],
- [1550,5,'tChat',function(){hSay('¿Cuánto vale y dónde quedan?','$50.000. Te envío la ubicación.');},'envió precio y ubicación'],
+ [900,2,'tPay',function(){hPay('Andrés M.',30000);},'registró el anticipo'],
+ [1150,3,'hi0',function(){hInv(0,26);},'descontó un tinte'],
+ [1550,5,'tChat',function(){hSay('¿Cuánto vale y dónde quedan?','$80.000. Te envío la ubicación.');},'envió precio y ubicación'],
  [1850,1,'hs21',function(){hBook(2,1,1,'Laura P.');},'agendó martes, 3 p. m.'],
  [2250,0,'tChat',function(){hSay('Dale, apártame la de las 3','Listo. Te envío el link de pago.');},'cerró una venta'],
  [2450,1,'hs12',function(){hBook(1,2,1,'Camila R.');},'agendó miércoles, 11 a. m.'],
- [2800,2,'tPay',function(){hPay('Laura P.',50000);},'registró un pago'],
+ [2800,2,'tPay',function(){hPay('Laura P.',80000);},'registró un pago'],
  [3000,3,'hi0',function(){hInv(0,8,true);},'pidió al proveedor'],
  [3400,5,'hs30',function(){hBook(3,0,5,'Entrega');},'vendió un pedido grande'],
  [3650,2,'tPay',function(){hPay('Pedido',240000);},'cobró el pedido'],
  [4000,1,'hs32',function(){hBook(3,2,1,'Juan D.');},'agendó miércoles, 5 p. m.'],
- [4250,3,'hi2',function(){hInv(2,41);},'actualizó bebidas'],
- [4600,4,'tRep',function(){hRep('Agenda de la semana: 82% llena');},'calculó la ocupación'],
- [5000,4,'tRep',function(){hRep('Pagos de hoy: $460.000');},'sumó los pagos'],
- [5400,4,'tRep',function(){hRep('Producto 1: pedido en camino');},'envió el reporte al dueño']];
+ [4250,3,'hi2',function(){hInv(2,18);},'vendió una keratina'],
+ [5000,4,'tRep',function(){hRep('Pagos de hoy: $470.000');},'sumó los pagos'],
+ [5400,4,'tRep',function(){hRep('Tinte 7.1: pedido en camino');},'envió el reporte al dueño']];
 function hTarget(d,id){var t=hq(id);if(!hShown(t))return;var p=hPos(t);
  var k=H.cursors.indexOf(d)%2;hMove(d,p.x+p.w*((k?.58:.14)+Math.random()*.14),p.y+Math.min(p.h*.55,48+Math.random()*16)+(k?30:0));}
 function hRun(){hClear();H.running=true;hBuild();H.t0=performance.now();H.done=0;

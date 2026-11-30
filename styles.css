@@ -795,3 +795,5 @@ body.sub main{flex:1}
 .price-chip span{display:block;margin:0 0 6px}
 .plan{position:relative}
 .plan-badge{position:absolute;top:-13px;left:26px}
+.plan-note{font-size:13.5px;color:var(--mist);margin-top:-4px}
+.plan ul{align-content:start}
