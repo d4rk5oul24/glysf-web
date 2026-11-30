@@ -734,13 +734,18 @@ body.sub main{flex:1}
 .caso-cols>div{border-top:1px solid var(--lineD);padding-top:16px}
 .caso-cols h4{font:600 13px/1.2 var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--a2);margin:0 0 10px}
 .caso-cols ul{font-size:15px}
+.caso-shots{grid-column:1/-1;margin:6px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.42fr);gap:16px;align-items:center}
+.shot{border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px -24px rgba(0,0,0,.7);background:#dff0ff}
+.shot img{display:block;width:100%;height:auto}
+.shot-phone{border-radius:24px;border:5px solid #0B1F4B;outline:1px solid rgba(255,255,255,.18)}
+.caso-shots figcaption{grid-column:1/-1;color:var(--mist);font-size:13.5px;margin-top:2px}
 .porque-t{font:400 28px/1.2 var(--serif);color:var(--white);margin:44px 0 16px}
 .porque{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .porque li{display:flex;flex-direction:column;gap:6px;padding:18px;border:1px solid var(--lineD);border-radius:18px}
 .porque b{font-weight:500;color:var(--white)}
 .porque span{font-size:14.5px;color:var(--mist);line-height:1.5}
-@media (max-width:900px){.casos-grid{grid-template-columns:1fr}.caso-top{grid-template-columns:1fr;gap:24px;padding:26px}.porque{grid-template-columns:1fr 1fr}}
-@media (max-width:560px){.porque{grid-template-columns:1fr}.caso h3{font-size:21px}.caso-cols{grid-template-columns:1fr}}
+@media (max-width:900px){.casos-grid{grid-template-columns:1fr}.caso-top{grid-template-columns:1fr;gap:24px;padding:26px}.caso-shots{grid-template-columns:1fr 1fr}.shot-phone{grid-row:span 2;align-self:stretch}.shot-phone img{height:100%;object-fit:cover;object-position:top}.porque{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.porque{grid-template-columns:1fr}.caso h3{font-size:21px}.caso-cols{grid-template-columns:1fr}.caso-shots{grid-template-columns:1fr .62fr}.caso-shots .shot-web+.shot-web{display:none}}
 
 /* ===== Rediseño de claridad (nov 2026): precio visible, pasos, planes y garantías ===== */
 .price-chip{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;margin:22px 0 4px;padding:10px 16px;border-radius:14px;border:1px solid rgba(126,224,195,.35);background:rgba(126,224,195,.08);color:var(--fog);font-size:16px}

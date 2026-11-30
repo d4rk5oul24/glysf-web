@@ -9,6 +9,7 @@ COPY index.html padel.html futbol.html voley.html clinica.html gimnasio.html pil
      negocio.css negocio.js torre3d.js envivo3d.js privacidad.html aviso-legal.html 404.html styles.css app.js site.js \
      favicon.svg favicon-32.png apple-touch-icon.png og.png robots.txt sitemap.xml /usr/share/nginx/html/
 COPY envivo/ /usr/share/nginx/html/envivo/
+COPY img/ /usr/share/nginx/html/img/
 RUN chmod -R a-w /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
