@@ -1,0 +1,596 @@
+/* Panel interno de Glysf: clientes, consumo (tokens, servidor, WhatsApp) y contabilidad.
+   Los datos se guardan en este navegador (localStorage). Haz copias desde Ajustes. */
+(function () {
+  'use strict';
+
+  var CLAVE = 'glysf-panel-v1';
+  var TIPOS_COSTO = { tokens: 'Tokens de IA', servidor: 'Servidor', whatsapp: 'WhatsApp (Meta)', otro: 'Otro' };
+  var ESTADOS = { activo: 'Activo', implementacion: 'En implementación', pausado: 'Pausado', retirado: 'Retirado' };
+  var CLASE_ESTADO = { activo: 'ok', implementacion: 'info', pausado: 'warn', retirado: '' };
+  var SERVICIOS = ['Bot de WhatsApp', 'Bot de Instagram', 'Bot de Telegram', 'Panel web', 'Página web', 'Automatización de procesos', 'Agente de IA'];
+  var CAT_INGRESO = ['Mensualidad', 'Instalación', 'Funciones nuevas', 'Página web', 'Otro ingreso'];
+  var CAT_GASTO = ['Servidores', 'Tokens de IA', 'WhatsApp (Meta)', 'Dominios', 'Software', 'Publicidad', 'Impuestos', 'Trámites', 'Otro gasto'];
+  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+  var vista = document.getElementById('vista');
+  var modal = document.getElementById('modal');
+  var form = document.getElementById('modalForm');
+  var toastEl = document.getElementById('toast');
+  var mesSel = mesActual();
+  var filtroClientes = '';
+  var alGuardar = null;
+
+  /* ---------- Datos ---------- */
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function semilla() {
+    return {
+      version: 1, trm: 4000, clientes: [{
+        id: uid(), nombre: 'Cuore', sector: 'Pilates Reformer', ciudad: 'Yopal', estado: 'activo',
+        mensualidad: 0, diaCobro: 5, inicio: '', contacto: '', telefono: '',
+        servicios: ['Bot de WhatsApp', 'Panel web'], enlaces: { panel: '', n8n: '', servidor: '', whatsapp: '' },
+        notas: 'Primer cliente. Completa la mensualidad, el día de cobro y los enlaces.', costos: []
+      }], movimientos: []
+    };
+  }
+  function normalizar(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.clientes)) return null;
+    d.version = 1;
+    d.trm = Number(d.trm) > 0 ? Number(d.trm) : 4000;
+    d.movimientos = Array.isArray(d.movimientos) ? d.movimientos : [];
+    d.clientes.forEach(function (c) {
+      c.id = c.id || uid();
+      c.costos = Array.isArray(c.costos) ? c.costos : [];
+      c.servicios = Array.isArray(c.servicios) ? c.servicios : [];
+      c.enlaces = c.enlaces || {};
+      c.costos.forEach(function (k) { k.id = k.id || uid(); });
+    });
+    d.movimientos.forEach(function (m) { m.id = m.id || uid(); });
+    return d;
+  }
+  function cargar() {
+    try { var d = normalizar(JSON.parse(localStorage.getItem(CLAVE))); if (d) return d; } catch (e) { /* sin datos */ }
+    return semilla();
+  }
+  var db = cargar();
+  function guardar() {
+    try { localStorage.setItem(CLAVE, JSON.stringify(db)); }
+    catch (e) { toast('No se pudo guardar en este navegador'); }
+  }
+  function cliente(id) { return db.clientes.find(function (c) { return c.id === id; }); }
+
+  /* ---------- Utilidades ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function urlSegura(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
+  var fmtCOP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+  var fmtUSD = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+  function cop(n) { return fmtCOP.format(Math.round(n || 0)); }
+  function dinero(n, moneda) { return moneda === 'USD' ? fmtUSD.format(n || 0) : cop(n); }
+  function aCOP(n, moneda) { return (Number(n) || 0) * (moneda === 'USD' ? db.trm : 1); }
+  function mesActual() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+  function hoy() { var d = new Date(); return mesActual() + '-' + String(d.getDate()).padStart(2, '0'); }
+  function nombreMes(m, largo) {
+    var p = m.split('-'); var n = MESES[Number(p[1]) - 1];
+    return largo ? n + ' ' + p[0] : n;
+  }
+  function mesesAtras(base, n) {
+    var p = base.split('-').map(Number), out = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var d = new Date(p[0], p[1] - 1 - i, 1);
+      out.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+    }
+    return out;
+  }
+  function mesDe(fecha) { return (fecha || '').slice(0, 7); }
+  function toast(t) {
+    toastEl.textContent = t; toastEl.classList.add('ver');
+    clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.classList.remove('ver'); }, 2200);
+  }
+  function descargar(nombre, contenido, tipo) {
+    var url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+    var a = document.createElement('a'); a.href = url; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  /* ---------- Cálculos ---------- */
+  function costosMes(c, mes) {
+    var r = { tokens: 0, servidor: 0, whatsapp: 0, otro: 0, total: 0, glysf: 0 };
+    c.costos.forEach(function (k) {
+      if (k.mes !== mes) return;
+      var v = aCOP(k.monto, k.moneda);
+      r[k.tipo] = (r[k.tipo] || 0) + v; r.total += v;
+      if (k.paga === 'glysf') r.glysf += v;
+    });
+    return r;
+  }
+  function costosTodos(mes) {
+    var r = { tokens: 0, servidor: 0, whatsapp: 0, otro: 0, total: 0, glysf: 0 };
+    db.clientes.forEach(function (c) {
+      var x = costosMes(c, mes);
+      Object.keys(r).forEach(function (k) { r[k] += x[k]; });
+    });
+    return r;
+  }
+  function movsMes(mes) {
+    return db.movimientos.filter(function (m) { return mes === 'todo' || mesDe(m.fecha) === mes; });
+  }
+  function totales(movs) {
+    var t = { ingresos: 0, gastos: 0, porCobrar: 0, porPagar: 0 };
+    movs.forEach(function (m) {
+      var v = aCOP(m.monto, m.moneda);
+      if (m.tipo === 'ingreso') { if (m.estado === 'pendiente') t.porCobrar += v; else t.ingresos += v; }
+      else { if (m.estado === 'pendiente') t.porPagar += v; else t.gastos += v; }
+    });
+    t.utilidad = t.ingresos - t.gastos;
+    return t;
+  }
+  // Pago de la mensualidad de un cliente en un mes: 'pagado' | 'pendiente' | 'vencido' | 'na'
+  function estadoPago(c, mes) {
+    if (c.estado !== 'activo' || !(Number(c.mensualidad) > 0)) return 'na';
+    var pagado = db.movimientos.some(function (m) {
+      return m.tipo === 'ingreso' && m.clienteId === c.id && m.categoria === 'Mensualidad' &&
+        m.estado !== 'pendiente' && (m.periodo || mesDe(m.fecha)) === mes;
+    });
+    if (pagado) return 'pagado';
+    var actual = mesActual();
+    if (mes < actual) return 'vencido';
+    if (mes === actual && new Date().getDate() > (Number(c.diaCobro) || 1)) return 'vencido';
+    return 'pendiente';
+  }
+  var CHIP_PAGO = { pagado: ['ok', 'Pagado'], pendiente: ['info', 'Por cobrar'], vencido: ['bad', 'Vencido'], na: ['', '—'] };
+  function chipPago(e) { var x = CHIP_PAGO[e]; return e === 'na' ? '<span class="chip">Sin cobro</span>' : '<span class="chip ' + x[0] + '">' + x[1] + '</span>'; }
+  function chipEstado(e) { return '<span class="chip ' + (CLASE_ESTADO[e] || '') + '">' + esc(ESTADOS[e] || e) + '</span>'; }
+
+  /* ---------- Piezas de interfaz ---------- */
+  function selectorMes(conTodo) {
+    var ops = mesesAtras(mesActual(), 18).reverse();
+    if (ops.indexOf(mesSel) < 0 && mesSel !== 'todo') ops.unshift(mesSel);
+    var h = '<label class="sr" for="mesSel">Mes</label><select id="mesSel" class="btn" data-cambio="mes">';
+    if (conTodo) h += '<option value="todo"' + (mesSel === 'todo' ? ' selected' : '') + '>Todo</option>';
+    ops.forEach(function (m) { h += '<option value="' + m + '"' + (m === mesSel ? ' selected' : '') + '>' + nombreMes(m, true) + '</option>'; });
+    return h + '</select>';
+  }
+  function kpi(k, v, s, clase) {
+    return '<div class="kpi"><div class="k">' + k + '</div><div class="v ' + (clase || '') + '">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>';
+  }
+  function barrasIngGas(base) {
+    var meses = mesesAtras(base, 6);
+    var datos = meses.map(function (m) { return totales(movsMes(m)); });
+    var max = Math.max(1, Math.max.apply(null, datos.map(function (t) { return Math.max(t.ingresos, t.gastos); })));
+    var h = '<div class="barras" role="img" aria-label="Ingresos y gastos de los últimos 6 meses">';
+    meses.forEach(function (m, i) {
+      var t = datos[i];
+      h += '<div class="col"><div class="pila">' +
+        '<div class="b c-ing" style="height:' + (t.ingresos / max * 100) + '%" title="Ingresos ' + nombreMes(m) + ': ' + cop(t.ingresos) + '"></div>' +
+        '<div class="b c-gas" style="height:' + (t.gastos / max * 100) + '%" title="Gastos ' + nombreMes(m) + ': ' + cop(t.gastos) + '"></div>' +
+        '</div><span class="mes">' + nombreMes(m) + '</span></div>';
+    });
+    return h + '</div><div class="leyenda"><span><i class="c-ing"></i>Ingresos</span><span><i class="c-gas"></i>Gastos</span></div>';
+  }
+  function barrasConsumo(fn, base) {
+    var meses = mesesAtras(base, 6);
+    var datos = meses.map(fn);
+    var max = Math.max(1, Math.max.apply(null, datos.map(function (d) { return d.total; })));
+    var h = '<div class="barras" role="img" aria-label="Consumo de los últimos 6 meses">';
+    meses.forEach(function (m, i) {
+      var d = datos[i], alto = d.total / max * 100;
+      h += '<div class="col"><div class="pila"><div class="stack" style="height:' + alto + '%" title="' + nombreMes(m) + ': ' + cop(d.total) + '">';
+      Object.keys(TIPOS_COSTO).forEach(function (t) {
+        if (d[t] > 0) h += '<div class="c-' + t + '" style="height:' + (d[t] / d.total * 100) + '%"></div>';
+      });
+      h += '</div></div><span class="mes">' + nombreMes(m) + '</span></div>';
+    });
+    h += '</div><div class="leyenda">';
+    Object.keys(TIPOS_COSTO).forEach(function (t) { h += '<span><i class="c-' + t + '"></i>' + TIPOS_COSTO[t] + '</span>'; });
+    return h + '</div>';
+  }
+  function desglose(r) {
+    var h = '<div class="desglose">';
+    Object.keys(TIPOS_COSTO).forEach(function (t) {
+      var p = r.total ? r[t] / r.total * 100 : 0;
+      h += '<div class="fila"><span>' + TIPOS_COSTO[t] + '</span><div class="track"><div class="fill c-' + t + '" style="width:' + p + '%"></div></div><span class="num">' + cop(r[t]) + '</span></div>';
+    });
+    return h + '</div>';
+  }
+
+  /* ---------- Vistas ---------- */
+  function vistaResumen() {
+    var mes = mesSel === 'todo' ? mesActual() : mesSel;
+    var activos = db.clientes.filter(function (c) { return c.estado === 'activo'; });
+    var mensualidades = activos.reduce(function (s, c) { return s + (Number(c.mensualidad) || 0); }, 0);
+    var t = totales(movsMes(mes));
+    var cons = costosTodos(mes);
+
+    var alertas = [];
+    db.clientes.forEach(function (c) {
+      var e = estadoPago(c, mes);
+      if (e === 'vencido') alertas.push(['mal', '<a href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a> no ha pagado la mensualidad de ' + nombreMes(mes, true) + ' (cobro el día ' + esc(c.diaCobro) + ').']);
+      if (c.estado === 'activo' && !c.costos.some(function (k) { return k.mes === mes; }))
+        alertas.push(['', 'Falta registrar el consumo de <a href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a> en ' + nombreMes(mes, true) + '.']);
+      if (c.estado === 'activo' && !urlSegura(c.enlaces.panel))
+        alertas.push(['', '<a href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a> no tiene el enlace de su panel.']);
+    });
+    if (t.porPagar > 0) alertas.push(['', 'Hay ' + cop(t.porPagar) + ' en gastos pendientes por pagar este mes. <a href="#contabilidad">Ver</a>']);
+    if (!alertas.length) alertas.push(['bien', 'Todo al día.']);
+
+    var filas = db.clientes.filter(function (c) { return c.estado !== 'retirado'; }).map(function (c) {
+      var x = costosMes(c, mes); var link = urlSegura(c.enlaces.panel);
+      return '<tr><td><a class="fila" href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a></td><td>' + chipEstado(c.estado) + '</td>' +
+        '<td class="num">' + cop(c.mensualidad) + '</td><td class="num">' + cop(x.tokens) + '</td><td class="num">' + cop(x.servidor) + '</td><td class="num">' + cop(x.whatsapp) + '</td>' +
+        '<td>' + chipPago(estadoPago(c, mes)) + '</td><td>' + (link ? '<a class="btn mini" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Entrar ↗</a>' : '') + '</td></tr>';
+    }).join('');
+
+    vista.innerHTML =
+      '<div class="head"><div><h1>Resumen</h1><p>Cómo va Glysf en ' + nombreMes(mes, true) + '.</p></div><div class="acciones">' + selectorMes(false) +
+      '<a class="btn pri" href="#clientes/nuevo">+ Cliente</a></div></div>' +
+      '<div class="kpis">' +
+      kpi('Clientes activos', activos.length, db.clientes.length + ' en total') +
+      kpi('Mensualidades', cop(mensualidades), 'Lo que deberían pagar al mes') +
+      kpi('Cobrado', cop(t.ingresos), t.porCobrar ? cop(t.porCobrar) + ' por cobrar' : 'Nada pendiente') +
+      kpi('Gastos de Glysf', cop(t.gastos), t.porPagar ? cop(t.porPagar) + ' por pagar' : 'Nada pendiente') +
+      kpi('Utilidad', cop(t.utilidad), 'Cobrado menos gastos', t.utilidad >= 0 ? 'pos' : 'neg') +
+      kpi('Consumo de clientes', cop(cons.total), cons.glysf ? cop(cons.glysf) + ' lo paga Glysf' : 'Todo lo pagan los clientes') +
+      '</div>' +
+      '<div class="grid2"><section class="panel"><h2>Alertas</h2><ul class="alertas">' +
+      alertas.map(function (a) { return '<li class="' + a[0] + '">' + a[1] + '</li>'; }).join('') + '</ul></section>' +
+      '<section class="panel"><h2>Consumo del mes <small>todos los clientes</small></h2>' + desglose(cons) + '</section></div>' +
+      '<section class="panel"><h2>Clientes <small>' + nombreMes(mes, true) + '</small></h2>' +
+      (filas ? '<div class="tabla-wrap"><table><thead><tr><th>Cliente</th><th>Estado</th><th class="num">Mensualidad</th><th class="num">Tokens</th><th class="num">Servidor</th><th class="num">WhatsApp</th><th>Pago</th><th></th></tr></thead><tbody>' + filas + '</tbody></table></div>'
+        : '<p class="vacio">Aún no hay clientes. <a href="#clientes/nuevo">Agrega el primero</a>.</p>') + '</section>' +
+      '<div class="grid2"><section class="panel"><h2>Ingresos y gastos <small>últimos 6 meses</small></h2>' + barrasIngGas(mes) + '</section>' +
+      '<section class="panel"><h2>Consumo de clientes <small>últimos 6 meses</small></h2>' + barrasConsumo(costosTodos, mes) + '</section></div>';
+  }
+
+  function vistaClientes() {
+    var q = filtroClientes.toLowerCase();
+    var lista = db.clientes.filter(function (c) {
+      return !q || (c.nombre + ' ' + c.sector + ' ' + c.ciudad).toLowerCase().indexOf(q) >= 0;
+    });
+    var mes = mesActual();
+    var cards = lista.map(function (c) {
+      var x = costosMes(c, mes);
+      return '<a class="ccard" href="#cliente/' + c.id + '"><div class="top"><div><h3>' + esc(c.nombre) + '</h3><div class="sub">' +
+        esc([c.sector, c.ciudad].filter(Boolean).join(' · ') || 'Sin sector') + '</div></div>' + chipEstado(c.estado) + '</div>' +
+        '<dl><div><dt>Mensualidad</dt><dd>' + cop(c.mensualidad) + '</dd></div><div><dt>Consumo ' + nombreMes(mes) + '</dt><dd>' + cop(x.total) + '</dd></div>' +
+        '<div><dt>Pago del mes</dt><dd>' + chipPago(estadoPago(c, mes)) + '</dd></div><div><dt>Servicios</dt><dd>' + c.servicios.length + '</dd></div></dl></a>';
+    }).join('');
+    vista.innerHTML = '<div class="head"><div><h1>Clientes</h1><p>Cada empresa con su bot, su servidor y su panel.</p></div><div class="acciones">' +
+      '<label class="sr" for="buscar">Buscar cliente</label><input id="buscar" class="buscar" type="search" placeholder="Buscar…" value="' + esc(filtroClientes) + '" data-cambio="buscar">' +
+      '<button class="btn pri" data-acc="nuevoCliente">+ Cliente</button></div></div>' +
+      (cards ? '<div class="cards">' + cards + '</div>' : '<p class="vacio">No hay clientes' + (q ? ' con esa búsqueda' : '') + '.</p>');
+  }
+
+  function vistaCliente(id) {
+    var c = cliente(id);
+    if (!c) { location.hash = '#clientes'; return; }
+    var mes = mesSel === 'todo' ? mesActual() : mesSel;
+    var x = costosMes(c, mes);
+    var link = urlSegura(c.enlaces.panel);
+    var enl = [['panel', 'Panel del cliente'], ['n8n', 'Flujo en n8n'], ['servidor', 'Servidor (Easypanel)'], ['whatsapp', 'WhatsApp / Meta']]
+      .filter(function (e) { return urlSegura(c.enlaces[e[0]]); })
+      .map(function (e) { return '<a class="btn mini" href="' + esc(c.enlaces[e[0]]) + '" target="_blank" rel="noopener noreferrer">' + e[1] + ' ↗</a>'; }).join('');
+    var costos = c.costos.slice().sort(function (a, b) { return b.mes < a.mes ? -1 : b.mes > a.mes ? 1 : 0; });
+    var filasCostos = costos.map(function (k) {
+      return '<tr><td>' + nombreMes(k.mes, true) + '</td><td>' + esc(TIPOS_COSTO[k.tipo] || k.tipo) + '</td><td>' + esc(k.nota || '') + '</td>' +
+        '<td>' + (k.paga === 'glysf' ? '<span class="chip warn">Glysf</span>' : '<span class="chip">Cliente</span>') + '</td>' +
+        '<td class="num">' + dinero(k.monto, k.moneda) + (k.moneda === 'USD' ? '<br><small>' + cop(aCOP(k.monto, k.moneda)) + '</small>' : '') + '</td>' +
+        '<td class="num"><button class="btn mini" data-acc="editarCosto" data-id="' + k.id + '">Editar</button> <button class="btn mini peligro" data-acc="borrarCosto" data-id="' + k.id + '" aria-label="Borrar">✕</button></td></tr>';
+    }).join('');
+    var pagos = db.movimientos.filter(function (m) { return m.clienteId === c.id; })
+      .sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+    var filasPagos = pagos.map(function (m) {
+      return '<tr><td>' + esc(m.fecha) + '</td><td>' + esc(m.concepto) + '</td><td>' + esc(m.categoria) + '</td><td>' +
+        (m.estado === 'pendiente' ? '<span class="chip warn">Pendiente</span>' : '<span class="chip ok">' + (m.tipo === 'ingreso' ? 'Cobrado' : 'Pagado') + '</span>') +
+        '</td><td class="num">' + (m.tipo === 'gasto' ? '−' : '') + dinero(m.monto, m.moneda) + '</td></tr>';
+    }).join('');
+
+    vista.innerHTML = '<a class="crumb" href="#clientes">← Clientes</a>' +
+      '<div class="head"><div><h1>' + esc(c.nombre) + '</h1><p>' + esc([c.sector, c.ciudad].filter(Boolean).join(' · ')) + ' ' + chipEstado(c.estado) + '</p></div><div class="acciones">' +
+      (link ? '<a class="btn pri" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Entrar a su panel ↗</a>' : '<button class="btn" data-acc="editarCliente" data-id="' + c.id + '">Agregar enlace del panel</button>') +
+      '<button class="btn" data-acc="registrarPago" data-id="' + c.id + '">Registrar pago</button>' +
+      '<button class="btn" data-acc="editarCliente" data-id="' + c.id + '">Editar</button></div></div>' +
+      '<div class="kpis">' +
+      kpi('Mensualidad', cop(c.mensualidad), 'Cobro el día ' + esc(c.diaCobro || '—')) +
+      kpi('Pago de ' + nombreMes(mes), chipPago(estadoPago(c, mes))) +
+      kpi('Tokens de IA', cop(x.tokens), nombreMes(mes, true)) +
+      kpi('Servidor', cop(x.servidor), nombreMes(mes, true)) +
+      kpi('WhatsApp', cop(x.whatsapp), nombreMes(mes, true)) +
+      kpi('Consumo total', cop(x.total), x.glysf ? cop(x.glysf) + ' lo paga Glysf' : 'Lo paga el cliente') +
+      '</div>' +
+      '<div class="grid2"><section class="panel"><h2>Consumo <small>últimos 6 meses</small><span class="acciones">' + selectorMes(false) + '</span></h2>' +
+      barrasConsumo(function (m) { return costosMes(c, m); }, mes) + '</section>' +
+      '<section class="panel"><h2>Datos</h2><dl class="datos">' +
+      '<div><dt>Contacto</dt><dd>' + esc(c.contacto || '—') + '</dd></div><div><dt>Teléfono</dt><dd>' + esc(c.telefono || '—') + '</dd></div>' +
+      '<div><dt>Cliente desde</dt><dd>' + esc(c.inicio || '—') + '</dd></div><div><dt>Servicios</dt><dd>' + (esc(c.servicios.join(', ')) || '—') + '</dd></div></dl>' +
+      (enl ? '<h2 style="margin-top:18px">Accesos</h2><div class="enlaces">' + enl + '</div>' : '') +
+      (c.notas ? '<p class="notas">' + esc(c.notas) + '</p>' : '') + '</section></div>' +
+      '<section class="panel"><h2>Costos registrados <button class="btn mini pri" data-acc="nuevoCosto" data-id="' + c.id + '">+ Costo</button></h2>' +
+      (filasCostos ? '<div class="tabla-wrap"><table><thead><tr><th>Mes</th><th>Tipo</th><th>Nota</th><th>Paga</th><th class="num">Monto</th><th></th></tr></thead><tbody>' + filasCostos + '</tbody></table></div>'
+        : '<p class="vacio">Registra lo que gasta este cliente en tokens, servidor y WhatsApp cada mes.</p>') + '</section>' +
+      '<section class="panel"><h2>Pagos y movimientos</h2>' +
+      (filasPagos ? '<div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Estado</th><th class="num">Monto</th></tr></thead><tbody>' + filasPagos + '</tbody></table></div>'
+        : '<p class="vacio">Sin pagos registrados.</p>') + '</section>' +
+      '<p><button class="btn peligro" data-acc="borrarCliente" data-id="' + c.id + '">Borrar cliente</button></p>';
+  }
+
+  function vistaContabilidad() {
+    var movs = movsMes(mesSel).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+    var t = totales(movs);
+    var porCat = {};
+    movs.forEach(function (m) {
+      if (m.estado === 'pendiente') return;
+      var k = (m.tipo === 'ingreso' ? '+ ' : '− ') + m.categoria;
+      porCat[k] = (porCat[k] || 0) + aCOP(m.monto, m.moneda);
+    });
+    var cats = Object.keys(porCat).sort(function (a, b) { return porCat[b] - porCat[a]; });
+    var filas = movs.map(function (m) {
+      var c = m.clienteId ? cliente(m.clienteId) : null;
+      return '<tr><td>' + esc(m.fecha) + '</td><td>' + esc(m.concepto) + '</td><td>' + (c ? '<a class="fila" href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a>' : '—') + '</td><td>' + esc(m.categoria) + '</td>' +
+        '<td>' + (m.estado === 'pendiente' ? '<span class="chip warn">Pendiente</span>' : '<span class="chip ok">' + (m.tipo === 'ingreso' ? 'Cobrado' : 'Pagado') + '</span>') + '</td>' +
+        '<td class="num" style="color:' + (m.tipo === 'ingreso' ? 'var(--ok)' : 'var(--pink)') + '">' + (m.tipo === 'gasto' ? '−' : '+') + dinero(m.monto, m.moneda) + '</td>' +
+        '<td class="num"><button class="btn mini" data-acc="editarMov" data-id="' + m.id + '">Editar</button> <button class="btn mini peligro" data-acc="borrarMov" data-id="' + m.id + '" aria-label="Borrar">✕</button></td></tr>';
+    }).join('');
+    vista.innerHTML = '<div class="head"><div><h1>Contabilidad</h1><p>El dinero de Glysf: lo que entra y lo que sale.</p></div><div class="acciones">' + selectorMes(true) +
+      '<button class="btn" data-acc="exportarCSV">Exportar CSV</button><button class="btn" data-acc="nuevoMov" data-tipo="gasto">+ Gasto</button><button class="btn pri" data-acc="nuevoMov" data-tipo="ingreso">+ Ingreso</button></div></div>' +
+      '<div class="kpis">' + kpi('Ingresos', cop(t.ingresos), 'Cobrado') + kpi('Gastos', cop(t.gastos), 'Pagado') +
+      kpi('Utilidad', cop(t.utilidad), mesSel === 'todo' ? 'Desde el inicio' : nombreMes(mesSel, true), t.utilidad >= 0 ? 'pos' : 'neg') +
+      kpi('Por cobrar', cop(t.porCobrar)) + kpi('Por pagar', cop(t.porPagar)) +
+      kpi('Por socio (50/50)', cop(t.utilidad / 2), 'Si se reparte la utilidad') + '</div>' +
+      (cats.length ? '<section class="panel"><h2>Por categoría</h2><div class="desglose">' + cats.map(function (k) {
+        var max = porCat[cats[0]] || 1;
+        return '<div class="fila"><span>' + esc(k) + '</span><div class="track"><div class="fill ' + (k[0] === '+' ? 'c-ing' : 'c-gas') + '" style="width:' + (porCat[k] / max * 100) + '%"></div></div><span class="num">' + cop(porCat[k]) + '</span></div>';
+      }).join('') + '</div></section>' : '') +
+      '<section class="panel"><h2>Movimientos <small>' + movs.length + '</small></h2>' +
+      (filas ? '<div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Cliente</th><th>Categoría</th><th>Estado</th><th class="num">Monto</th><th></th></tr></thead><tbody>' + filas + '</tbody></table></div>'
+        : '<p class="vacio">No hay movimientos en este periodo.</p>') + '</section>';
+  }
+
+  function vistaAjustes() {
+    vista.innerHTML = '<div class="head"><div><h1>Ajustes</h1><p>Tasa de cambio y copias de seguridad.</p></div></div>' +
+      '<div class="aviso">Los datos del panel se guardan en este navegador. Descarga una copia seguido y, si tu socio usa otro equipo, pásale el archivo para que la importe.</div>' +
+      '<section class="panel"><h2>Tasa de cambio</h2><div class="campos"><div class="campo"><label for="trm">Pesos por dólar (TRM)</label>' +
+      '<input id="trm" type="number" min="1" step="1" value="' + esc(db.trm) + '" data-cambio="trm"><span class="ayuda">Se usa para pasar a pesos los costos en dólares (tokens, Meta).</span></div></div></section>' +
+      '<section class="panel"><h2>Copia de seguridad</h2><div class="acciones">' +
+      '<button class="btn pri" data-acc="exportarJSON">Descargar copia</button>' +
+      '<label class="btn" for="importar">Importar copia</label><input id="importar" type="file" accept="application/json,.json" hidden data-cambio="importar">' +
+      '</div></section>' +
+      '<section class="panel"><h2>Zona peligrosa</h2><button class="btn peligro" data-acc="borrarTodo">Borrar todos los datos</button></section>';
+  }
+
+  /* ---------- Formularios ---------- */
+  function campoHTML(c, v) {
+    var id = 'f_' + c.k, val = v == null ? (c.def == null ? '' : c.def) : v;
+    var h = '<div class="campo' + (c.full ? ' full' : '') + '"><label for="' + id + '">' + esc(c.label) + '</label>';
+    if (c.type === 'select') {
+      h += '<select id="' + id + '" name="' + c.k + '">' + c.options.map(function (o) {
+        var ov = Array.isArray(o) ? o[0] : o, ol = Array.isArray(o) ? o[1] : o;
+        return '<option value="' + esc(ov) + '"' + (String(ov) === String(val) ? ' selected' : '') + '>' + esc(ol) + '</option>';
+      }).join('') + '</select>';
+    } else if (c.type === 'textarea') {
+      h += '<textarea id="' + id + '" name="' + c.k + '">' + esc(val) + '</textarea>';
+    } else if (c.type === 'checks') {
+      h += '<div class="checks">' + c.options.map(function (o, i) {
+        return '<label><input type="checkbox" name="' + c.k + '" value="' + esc(o) + '"' + ((val || []).indexOf(o) >= 0 ? ' checked' : '') + '>' + esc(o) + '</label>';
+      }).join('') + '</div>';
+    } else {
+      h += '<input id="' + id + '" name="' + c.k + '" type="' + (c.type || 'text') + '" value="' + esc(val) + '"' +
+        (c.type === 'number' ? ' step="any" min="0" inputmode="decimal"' : '') + (c.req ? ' required' : '') + (c.ph ? ' placeholder="' + esc(c.ph) + '"' : '') + '>';
+    }
+    if (c.ayuda) h += '<span class="ayuda">' + esc(c.ayuda) + '</span>';
+    return h + '</div>';
+  }
+  function abrirForm(titulo, campos, valores, onGuardar) {
+    valores = valores || {};
+    form.innerHTML = '<h2 id="modalTitulo">' + esc(titulo) + '</h2><div class="campos">' +
+      campos.map(function (c) { return campoHTML(c, valores[c.k]); }).join('') +
+      '</div><div class="pie"><button type="button" class="btn" data-acc="cerrar">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>';
+    form._campos = campos;
+    alGuardar = onGuardar;
+    modal.showModal();
+    var primero = form.querySelector('input,select,textarea'); if (primero) primero.focus();
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var vals = {}, ok = true;
+    form._campos.forEach(function (c) {
+      if (c.type === 'checks') {
+        vals[c.k] = Array.prototype.map.call(form.querySelectorAll('input[name="' + c.k + '"]:checked'), function (i) { return i.value; });
+        return;
+      }
+      var el = form.elements[c.k];
+      var v = el.value.trim();
+      if (c.type === 'number') v = v === '' ? 0 : Number(v.replace(',', '.'));
+      if (c.req && (v === '' || (c.type === 'number' && !(v > 0)))) { el.setAttribute('aria-invalid', 'true'); ok = false; }
+      else el.removeAttribute('aria-invalid');
+      if (c.type === 'url' && v && !urlSegura(v)) { el.setAttribute('aria-invalid', 'true'); ok = false; }
+      vals[c.k] = v;
+    });
+    if (!ok) { toast('Revisa los campos marcados'); return; }
+    alGuardar(vals);
+    guardar(); modal.close(); render();
+  });
+
+  var CAMPOS_CLIENTE = [
+    { k: 'nombre', label: 'Nombre de la empresa', req: true },
+    { k: 'sector', label: 'Sector', ph: 'Pilates, restaurante…' },
+    { k: 'ciudad', label: 'Ciudad', def: 'Yopal' },
+    { k: 'estado', label: 'Estado', type: 'select', options: Object.keys(ESTADOS).map(function (k) { return [k, ESTADOS[k]]; }), def: 'implementacion' },
+    { k: 'mensualidad', label: 'Mensualidad (COP)', type: 'number' },
+    { k: 'diaCobro', label: 'Día de cobro', type: 'number', def: 5 },
+    { k: 'inicio', label: 'Cliente desde', type: 'date' },
+    { k: 'contacto', label: 'Persona de contacto' },
+    { k: 'telefono', label: 'Teléfono', type: 'tel' },
+    { k: 'servicios', label: 'Servicios', type: 'checks', options: SERVICIOS, full: true },
+    { k: 'e_panel', label: 'Enlace de su panel', type: 'url', ph: 'https://', full: true, ayuda: 'El botón "Entrar a su panel" abre esta dirección.' },
+    { k: 'e_n8n', label: 'Enlace del flujo en n8n', type: 'url', ph: 'https://' },
+    { k: 'e_servidor', label: 'Enlace del servidor (Easypanel)', type: 'url', ph: 'https://' },
+    { k: 'e_whatsapp', label: 'Enlace de WhatsApp Manager / Meta', type: 'url', ph: 'https://', full: true },
+    { k: 'notas', label: 'Notas', type: 'textarea', full: true }
+  ];
+  function formCliente(c) {
+    var v = c ? Object.assign({}, c, { e_panel: c.enlaces.panel, e_n8n: c.enlaces.n8n, e_servidor: c.enlaces.servidor, e_whatsapp: c.enlaces.whatsapp }) : {};
+    abrirForm(c ? 'Editar cliente' : 'Nuevo cliente', CAMPOS_CLIENTE, v, function (x) {
+      var obj = c || { id: uid(), costos: [] };
+      ['nombre', 'sector', 'ciudad', 'estado', 'mensualidad', 'diaCobro', 'inicio', 'contacto', 'telefono', 'servicios', 'notas'].forEach(function (k) { obj[k] = x[k]; });
+      obj.diaCobro = Math.min(31, Math.max(1, Math.round(obj.diaCobro) || 1));
+      obj.enlaces = { panel: x.e_panel, n8n: x.e_n8n, servidor: x.e_servidor, whatsapp: x.e_whatsapp };
+      if (!c) { db.clientes.push(obj); location.hash = '#cliente/' + obj.id; }
+      toast(c ? 'Cliente actualizado' : 'Cliente agregado');
+    });
+  }
+  function formCosto(c, k) {
+    abrirForm(k ? 'Editar costo' : 'Costo de ' + c.nombre, [
+      { k: 'mes', label: 'Mes', type: 'month', def: mesSel === 'todo' ? mesActual() : mesSel, req: true },
+      { k: 'tipo', label: 'Tipo', type: 'select', options: Object.keys(TIPOS_COSTO).map(function (t) { return [t, TIPOS_COSTO[t]]; }) },
+      { k: 'monto', label: 'Monto', type: 'number', req: true },
+      { k: 'moneda', label: 'Moneda', type: 'select', options: ['COP', 'USD'], def: 'COP' },
+      { k: 'paga', label: '¿Quién lo paga?', type: 'select', options: [['cliente', 'El cliente'], ['glysf', 'Glysf']], def: 'cliente' },
+      { k: 'nota', label: 'Nota', ph: 'Ej: OpenAI, 1,2 M tokens' }
+    ], k, function (x) {
+      var obj = k || { id: uid() };
+      Object.assign(obj, x);
+      if (!k) c.costos.push(obj);
+      toast('Costo guardado');
+    });
+  }
+  function formMov(m, tipo, clienteId) {
+    tipo = m ? m.tipo : tipo;
+    var ops = [['', '— Ninguno —']].concat(db.clientes.map(function (c) { return [c.id, c.nombre]; }));
+    abrirForm(m ? 'Editar movimiento' : (tipo === 'ingreso' ? 'Nuevo ingreso' : 'Nuevo gasto'), [
+      { k: 'fecha', label: 'Fecha', type: 'date', def: hoy(), req: true },
+      { k: 'categoria', label: 'Categoría', type: 'select', options: tipo === 'ingreso' ? CAT_INGRESO : CAT_GASTO },
+      { k: 'concepto', label: 'Concepto', req: true, full: true },
+      { k: 'monto', label: 'Monto', type: 'number', req: true },
+      { k: 'moneda', label: 'Moneda', type: 'select', options: ['COP', 'USD'], def: 'COP' },
+      { k: 'clienteId', label: 'Cliente', type: 'select', options: ops, def: clienteId || '' },
+      { k: 'estado', label: 'Estado', type: 'select', options: [['pagado', tipo === 'ingreso' ? 'Cobrado' : 'Pagado'], ['pendiente', 'Pendiente']], def: 'pagado' },
+      { k: 'periodo', label: 'Mes que cubre', type: 'month', ayuda: 'Para mensualidades: el mes que se está pagando.' }
+    ], m, function (x) {
+      var obj = m || { id: uid(), tipo: tipo };
+      Object.assign(obj, x);
+      if (!m) db.movimientos.push(obj);
+      toast('Movimiento guardado');
+    });
+  }
+
+  /* ---------- Acciones ---------- */
+  function buscarCosto(id) {
+    for (var i = 0; i < db.clientes.length; i++) {
+      var k = db.clientes[i].costos.find(function (x) { return x.id === id; });
+      if (k) return [db.clientes[i], k];
+    }
+    return [];
+  }
+  var acciones = {
+    cerrar: function () { modal.close(); },
+    nuevoCliente: function () { formCliente(null); },
+    editarCliente: function (d) { formCliente(cliente(d.id)); },
+    borrarCliente: function (d) {
+      var c = cliente(d.id);
+      if (!c || !confirm('¿Borrar a ' + c.nombre + ' y sus costos? Sus movimientos de contabilidad se conservan.')) return;
+      db.clientes = db.clientes.filter(function (x) { return x.id !== c.id; });
+      guardar(); toast('Cliente borrado'); location.hash = '#clientes';
+    },
+    nuevoCosto: function (d) { formCosto(cliente(d.id), null); },
+    editarCosto: function (d) { var r = buscarCosto(d.id); if (r[0]) formCosto(r[0], r[1]); },
+    borrarCosto: function (d) {
+      var r = buscarCosto(d.id); if (!r[0] || !confirm('¿Borrar este costo?')) return;
+      r[0].costos = r[0].costos.filter(function (x) { return x.id !== d.id; });
+      guardar(); render();
+    },
+    registrarPago: function (d) {
+      var c = cliente(d.id); var mes = mesSel === 'todo' ? mesActual() : mesSel;
+      formMov(null, 'ingreso', c.id);
+      prellenar({ categoria: 'Mensualidad', concepto: 'Mensualidad ' + nombreMes(mes, true) + ' · ' + c.nombre, monto: c.mensualidad || '', periodo: mes });
+    },
+    nuevoMov: function (d) { formMov(null, d.tipo); },
+    editarMov: function (d) { formMov(db.movimientos.find(function (m) { return m.id === d.id; })); },
+    borrarMov: function (d) {
+      if (!confirm('¿Borrar este movimiento?')) return;
+      db.movimientos = db.movimientos.filter(function (m) { return m.id !== d.id; });
+      guardar(); render();
+    },
+    exportarCSV: function () {
+      var filas = [['Fecha', 'Tipo', 'Categoría', 'Concepto', 'Cliente', 'Estado', 'Monto', 'Moneda', 'Monto COP']];
+      movsMes(mesSel).sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; }).forEach(function (m) {
+        var c = m.clienteId ? cliente(m.clienteId) : null;
+        filas.push([m.fecha, m.tipo, m.categoria, m.concepto, c ? c.nombre : '', m.estado, m.monto, m.moneda, Math.round(aCOP(m.monto, m.moneda))]);
+      });
+      var csv = filas.map(function (f) { return f.map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(';'); }).join('\r\n');
+      descargar('glysf-contabilidad-' + mesSel + '.csv', '﻿' + csv, 'text/csv;charset=utf-8');
+    },
+    exportarJSON: function () {
+      descargar('glysf-panel-' + hoy() + '.json', JSON.stringify(db, null, 2), 'application/json');
+      toast('Copia descargada');
+    },
+    borrarTodo: function () {
+      if (!confirm('¿Borrar TODOS los datos del panel en este navegador? Descarga una copia antes.')) return;
+      db = semilla(); guardar(); toast('Datos borrados'); render();
+    }
+  };
+  function prellenar(v) {
+    Object.keys(v).forEach(function (k) { var el = form.elements[k]; if (el && v[k] != null) el.value = v[k]; });
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-acc]');
+    if (!b || !acciones[b.dataset.acc]) return;
+    e.preventDefault();
+    acciones[b.dataset.acc](b.dataset);
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target.dataset && e.target.dataset.cambio;
+    if (t === 'mes') { mesSel = e.target.value; render(); }
+    if (t === 'trm') { var n = Number(e.target.value); if (n > 0) { db.trm = n; guardar(); toast('Tasa actualizada'); } }
+    if (t === 'importar' && e.target.files[0]) {
+      var lector = new FileReader();
+      lector.onload = function () {
+        try {
+          var d = normalizar(JSON.parse(lector.result));
+          if (!d) throw new Error('formato');
+          if (!confirm('Esto reemplaza los datos actuales de este navegador por los del archivo. ¿Seguir?')) return;
+          db = d; guardar(); toast('Copia importada'); location.hash = '#resumen'; render();
+        } catch (err) { toast('El archivo no es una copia válida del panel'); }
+      };
+      lector.readAsText(e.target.files[0]);
+    }
+  });
+  document.addEventListener('input', function (e) {
+    if (e.target.dataset && e.target.dataset.cambio === 'buscar') {
+      filtroClientes = e.target.value;
+      var pos = e.target.selectionStart;
+      render();
+      var el = document.getElementById('buscar'); el.focus(); el.setSelectionRange(pos, pos);
+    }
+  });
+
+  /* ---------- Rutas ---------- */
+  function render() {
+    var partes = (location.hash || '#resumen').slice(1).split('/');
+    var ruta = partes[0] || 'resumen';
+    document.querySelectorAll('.nav a').forEach(function (a) {
+      var activa = a.dataset.ruta === ruta || (ruta === 'cliente' && a.dataset.ruta === 'clientes');
+      if (activa) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    if (ruta === 'clientes' && partes[1] === 'nuevo') { vistaClientes(); history.replaceState(null, '', '#clientes'); formCliente(null); return; }
+    if (ruta === 'clientes') vistaClientes();
+    else if (ruta === 'cliente') vistaCliente(partes[1]);
+    else if (ruta === 'contabilidad') vistaContabilidad();
+    else if (ruta === 'ajustes') vistaAjustes();
+    else vistaResumen();
+    document.title = (ruta === 'cliente' && cliente(partes[1]) ? cliente(partes[1]).nombre : ruta.charAt(0).toUpperCase() + ruta.slice(1)) + ' · Panel Glysf';
+  }
+  var rutaPrevia = '';
+  window.addEventListener('hashchange', function () {
+    var r = location.hash.split('/')[0];
+    if (r !== rutaPrevia) { rutaPrevia = r; vista.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+    if (mesSel === 'todo' && r !== '#contabilidad') mesSel = mesActual();
+    render();
+  });
+  if (!localStorage.getItem(CLAVE)) guardar();
+  render();
+})();

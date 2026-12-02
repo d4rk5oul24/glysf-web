@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#06112E">
+<title>Panel interno · Glysf</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@500&amp;family=Space+Grotesk:wght@700&amp;display=swap">
+<link rel="stylesheet" href="panel.css?v=1">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="g" viewBox="164 120 234 380"><circle cx="280" cy="262" r="92" fill="none" stroke="currentColor" stroke-width="44"/><path d="M372 168 V 372 Q372 462 280 462 H 236" fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round"/><circle cx="372" cy="150" r="22" fill="currentColor"/><circle cx="214" cy="462" r="22" fill="currentColor"/></symbol>
+</svg>
+<div class="app">
+  <aside class="side">
+    <a href="#resumen" class="wordmark" aria-label="Panel de Glysf"><svg aria-hidden="true"><use href="#g"/></svg><span>lysf</span></a>
+    <p class="side-tag">Panel interno</p>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#resumen" data-ruta="resumen">Resumen</a>
+      <a href="#clientes" data-ruta="clientes">Clientes</a>
+      <a href="#contabilidad" data-ruta="contabilidad">Contabilidad</a>
+      <a href="#ajustes" data-ruta="ajustes">Ajustes</a>
+    </nav>
+  </aside>
+  <main id="vista" tabindex="-1"></main>
+</div>
+<dialog id="modal" aria-labelledby="modalTitulo">
+  <form id="modalForm" novalidate></form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="panel.js?v=1"></script>
+</body>
+</html>
