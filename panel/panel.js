@@ -19,13 +19,14 @@
   var mesSel = mesActual();
   var filtroClientes = '';
   var alGuardar = null;
+  var valores_foto = {};
 
   /* ---------- Datos ---------- */
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function semilla() {
     return {
       version: 1, trm: 4000, clientes: [{
-        id: uid(), nombre: 'Cuore', sector: 'Pilates Reformer', ciudad: 'Yopal', estado: 'activo',
+        id: uid(), nombre: 'Cuore', sector: 'Pilates Reformer', ciudad: 'Yopal', estado: 'activo', foto: '/img/cuore-logo.svg', fotoTipo: 'logo',
         mensualidad: 0, diaCobro: 5, inicio: '', contacto: '', telefono: '',
         servicios: ['Bot de WhatsApp', 'Panel web'], enlaces: { panel: '', n8n: '', servidor: '', whatsapp: '' },
         notas: 'Primer cliente. Completa la mensualidad, el día de cobro y los enlaces.', costos: []
@@ -42,6 +43,7 @@
       c.costos = Array.isArray(c.costos) ? c.costos : [];
       c.servicios = Array.isArray(c.servicios) ? c.servicios : [];
       c.enlaces = c.enlaces || {};
+      if (!('foto' in c) && /^cuore$/i.test(c.nombre || '')) { c.foto = '/img/cuore-logo.svg'; c.fotoTipo = 'logo'; }
       c.costos.forEach(function (k) { k.id = k.id || uid(); });
     });
     d.movimientos.forEach(function (m) { m.id = m.id || uid(); });
@@ -143,6 +145,17 @@
   }
   var CHIP_PAGO = { pagado: ['ok', 'Pagado'], pendiente: ['info', 'Por cobrar'], vencido: ['bad', 'Vencido'], na: ['', '—'] };
   function chipPago(e) { var x = CHIP_PAGO[e]; return e === 'na' ? '<span class="chip">Sin cobro</span>' : '<span class="chip ' + x[0] + '">' + x[1] + '</span>'; }
+  function iniciales(n) {
+    return esc((n || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase());
+  }
+  function fotoOK(c) { return c.foto && (/^data:image\//.test(c.foto) || /^\/img\//.test(c.foto)) ? c.foto : ''; }
+  function imgFoto(c) { return '<img src="' + esc(fotoOK(c)) + '" alt=""' + (c.fotoTipo === 'logo' ? ' class="logo"' : '') + ' loading="lazy">'; }
+  function avatar(c, xl) {
+    return '<span class="av' + (xl ? ' xl' : '') + '" aria-hidden="true">' + (fotoOK(c) ? imgFoto(c) : iniciales(c.nombre)) + '</span>';
+  }
+  function portada(c) {
+    return '<div class="portada">' + (fotoOK(c) ? imgFoto(c) : '<span class="ini">' + iniciales(c.nombre) + '</span>') + chipEstado(c.estado) + '</div>';
+  }
   function chipEstado(e) { return '<span class="chip ' + (CLASE_ESTADO[e] || '') + '">' + esc(ESTADOS[e] || e) + '</span>'; }
 
   /* ---------- Piezas de interfaz ---------- */
@@ -219,7 +232,7 @@
 
     var filas = db.clientes.filter(function (c) { return c.estado !== 'retirado'; }).map(function (c) {
       var x = costosMes(c, mes); var link = urlSegura(c.enlaces.panel);
-      return '<tr><td><a class="fila" href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a></td><td>' + chipEstado(c.estado) + '</td>' +
+      return '<tr><td><a class="fila quien" href="#cliente/' + c.id + '">' + avatar(c) + esc(c.nombre) + '</a></td><td>' + chipEstado(c.estado) + '</td>' +
         '<td class="num">' + cop(c.mensualidad) + '</td><td class="num">' + cop(x.tokens) + '</td><td class="num">' + cop(x.servidor) + '</td><td class="num">' + cop(x.whatsapp) + '</td>' +
         '<td>' + chipPago(estadoPago(c, mes)) + '</td><td>' + (link ? '<a class="btn mini" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Entrar ↗</a>' : '') + '</td></tr>';
     }).join('');
@@ -253,10 +266,10 @@
     var mes = mesActual();
     var cards = lista.map(function (c) {
       var x = costosMes(c, mes);
-      return '<a class="ccard" href="#cliente/' + c.id + '"><div class="top"><div><h3>' + esc(c.nombre) + '</h3><div class="sub">' +
-        esc([c.sector, c.ciudad].filter(Boolean).join(' · ') || 'Sin sector') + '</div></div>' + chipEstado(c.estado) + '</div>' +
+      return '<a class="ccard" href="#cliente/' + c.id + '">' + portada(c) + '<div class="cuerpo"><div><h3>' + esc(c.nombre) + '</h3><div class="sub">' +
+        esc([c.sector, c.ciudad].filter(Boolean).join(' · ') || 'Sin sector') + '</div></div>' +
         '<dl><div><dt>Mensualidad</dt><dd>' + cop(c.mensualidad) + '</dd></div><div><dt>Consumo ' + nombreMes(mes) + '</dt><dd>' + cop(x.total) + '</dd></div>' +
-        '<div><dt>Pago del mes</dt><dd>' + chipPago(estadoPago(c, mes)) + '</dd></div><div><dt>Servicios</dt><dd>' + c.servicios.length + '</dd></div></dl></a>';
+        '<div><dt>Pago del mes</dt><dd>' + chipPago(estadoPago(c, mes)) + '</dd></div><div><dt>Servicios</dt><dd>' + c.servicios.length + '</dd></div></dl></div></a>';
     }).join('');
     vista.innerHTML = '<div class="head"><div><h1>Clientes</h1><p>Cada empresa con su bot, su servidor y su panel.</p></div><div class="acciones">' +
       '<label class="sr" for="buscar">Buscar cliente</label><input id="buscar" class="buscar" type="search" placeholder="Buscar…" value="' + esc(filtroClientes) + '" data-cambio="buscar">' +
@@ -289,7 +302,7 @@
     }).join('');
 
     vista.innerHTML = '<a class="crumb" href="#clientes">← Clientes</a>' +
-      '<div class="head"><div><h1>' + esc(c.nombre) + '</h1><p>' + esc([c.sector, c.ciudad].filter(Boolean).join(' · ')) + ' ' + chipEstado(c.estado) + '</p></div><div class="acciones">' +
+      '<div class="head"><div class="titulo">' + avatar(c, true) + '<div><h1>' + esc(c.nombre) + '</h1><p>' + esc([c.sector, c.ciudad].filter(Boolean).join(' · ')) + ' ' + chipEstado(c.estado) + '</p></div></div><div class="acciones">' +
       (link ? '<a class="btn pri" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Entrar a su panel ↗</a>' : '<button class="btn" data-acc="editarCliente" data-id="' + c.id + '">Agregar enlace del panel</button>') +
       '<button class="btn" data-acc="registrarPago" data-id="' + c.id + '">Registrar pago</button>' +
       '<button class="btn" data-acc="editarCliente" data-id="' + c.id + '">Editar</button></div></div>' +
@@ -329,7 +342,7 @@
     var cats = Object.keys(porCat).sort(function (a, b) { return porCat[b] - porCat[a]; });
     var filas = movs.map(function (m) {
       var c = m.clienteId ? cliente(m.clienteId) : null;
-      return '<tr><td>' + esc(m.fecha) + '</td><td>' + esc(m.concepto) + '</td><td>' + (c ? '<a class="fila" href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a>' : '—') + '</td><td>' + esc(m.categoria) + '</td>' +
+      return '<tr><td>' + esc(m.fecha) + '</td><td>' + esc(m.concepto) + '</td><td>' + (c ? '<a class="fila quien" href="#cliente/' + c.id + '">' + avatar(c) + esc(c.nombre) + '</a>' : '—') + '</td><td>' + esc(m.categoria) + '</td>' +
         '<td>' + (m.estado === 'pendiente' ? '<span class="chip warn">Pendiente</span>' : '<span class="chip ok">' + (m.tipo === 'ingreso' ? 'Cobrado' : 'Pagado') + '</span>') + '</td>' +
         '<td class="num" style="color:' + (m.tipo === 'ingreso' ? 'var(--ok)' : 'var(--pink)') + '">' + (m.tipo === 'gasto' ? '−' : '+') + dinero(m.monto, m.moneda) + '</td>' +
         '<td class="num"><button class="btn mini" data-acc="editarMov" data-id="' + m.id + '">Editar</button> <button class="btn mini peligro" data-acc="borrarMov" data-id="' + m.id + '" aria-label="Borrar">✕</button></td></tr>';
@@ -372,6 +385,11 @@
       }).join('') + '</select>';
     } else if (c.type === 'textarea') {
       h += '<textarea id="' + id + '" name="' + c.k + '">' + esc(val) + '</textarea>';
+    } else if (c.type === 'foto') {
+      form._foto = { foto: valores_foto.foto || '', fotoTipo: valores_foto.fotoTipo || '' };
+      h += '<div class="fotoCampo"><span id="fotoPrev">' + avatar({ nombre: valores_foto.nombre, foto: form._foto.foto, fotoTipo: form._foto.fotoTipo }, true) + '</span>' +
+        '<label class="btn" for="' + id + '">Subir foto o logo</label><input id="' + id + '" type="file" accept="image/*" hidden data-cambio="foto">' +
+        '<button type="button" class="btn" data-acc="quitarFoto">Quitar</button></div>';
     } else if (c.type === 'checks') {
       h += '<div class="checks">' + c.options.map(function (o, i) {
         return '<label><input type="checkbox" name="' + c.k + '" value="' + esc(o) + '"' + ((val || []).indexOf(o) >= 0 ? ' checked' : '') + '>' + esc(o) + '</label>';
@@ -385,6 +403,7 @@
   }
   function abrirForm(titulo, campos, valores, onGuardar) {
     valores = valores || {};
+    valores_foto = valores;
     form.innerHTML = '<h2 id="modalTitulo">' + esc(titulo) + '</h2><div class="campos">' +
       campos.map(function (c) { return campoHTML(c, valores[c.k]); }).join('') +
       '</div><div class="pie"><button type="button" class="btn" data-acc="cerrar">Cancelar</button><button type="submit" class="btn pri">Guardar</button></div>';
@@ -397,6 +416,7 @@
     e.preventDefault();
     var vals = {}, ok = true;
     form._campos.forEach(function (c) {
+      if (c.type === 'foto') { vals.foto = form._foto.foto; vals.fotoTipo = form._foto.fotoTipo; return; }
       if (c.type === 'checks') {
         vals[c.k] = Array.prototype.map.call(form.querySelectorAll('input[name="' + c.k + '"]:checked'), function (i) { return i.value; });
         return;
@@ -415,6 +435,7 @@
   });
 
   var CAMPOS_CLIENTE = [
+    { k: 'foto', label: 'Foto o logo de la empresa', type: 'foto', full: true, ayuda: 'Una foto del local o el logo (por ejemplo la foto de perfil de su Instagram).' },
     { k: 'nombre', label: 'Nombre de la empresa', req: true },
     { k: 'sector', label: 'Sector', ph: 'Pilates, restaurante…' },
     { k: 'ciudad', label: 'Ciudad', def: 'Yopal' },
@@ -435,7 +456,7 @@
     var v = c ? Object.assign({}, c, { e_panel: c.enlaces.panel, e_n8n: c.enlaces.n8n, e_servidor: c.enlaces.servidor, e_whatsapp: c.enlaces.whatsapp }) : {};
     abrirForm(c ? 'Editar cliente' : 'Nuevo cliente', CAMPOS_CLIENTE, v, function (x) {
       var obj = c || { id: uid(), costos: [] };
-      ['nombre', 'sector', 'ciudad', 'estado', 'mensualidad', 'diaCobro', 'inicio', 'contacto', 'telefono', 'servicios', 'notas'].forEach(function (k) { obj[k] = x[k]; });
+      ['foto', 'fotoTipo', 'nombre', 'sector', 'ciudad', 'estado', 'mensualidad', 'diaCobro', 'inicio', 'contacto', 'telefono', 'servicios', 'notas'].forEach(function (k) { obj[k] = x[k]; });
       obj.diaCobro = Math.min(31, Math.max(1, Math.round(obj.diaCobro) || 1));
       obj.enlaces = { panel: x.e_panel, n8n: x.e_n8n, servidor: x.e_servidor, whatsapp: x.e_whatsapp };
       if (!c) { db.clientes.push(obj); location.hash = '#cliente/' + obj.id; }
@@ -487,6 +508,7 @@
   }
   var acciones = {
     cerrar: function () { modal.close(); },
+    quitarFoto: function () { form._foto = { foto: '', fotoTipo: '' }; pintarPrev(); },
     nuevoCliente: function () { formCliente(null); },
     editarCliente: function (d) { formCliente(cliente(d.id)); },
     borrarCliente: function (d) {
@@ -536,6 +558,37 @@
     Object.keys(v).forEach(function (k) { var el = form.elements[k]; if (el && v[k] != null) el.value = v[k]; });
   }
 
+  function pintarPrev() {
+    var n = form.elements.nombre ? form.elements.nombre.value : '';
+    document.getElementById('fotoPrev').innerHTML = avatar({ nombre: n, foto: form._foto.foto, fotoTipo: form._foto.fotoTipo }, true);
+  }
+  // Achica la imagen en el navegador: fotos -> cuadrado recortado JPG; logos (PNG/SVG/WebP) -> completos en PNG.
+  function procesarFoto(archivo) {
+    if (!/^image\//.test(archivo.type)) { toast('Ese archivo no es una imagen'); return; }
+    if (archivo.size > 15 * 1024 * 1024) { toast('La imagen pesa más de 15 MB'); return; }
+    var lector = new FileReader();
+    lector.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var esLogo = /png|svg|webp|gif/.test(archivo.type);
+        var L = 480, cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+        var w = img.naturalWidth || L, h = img.naturalHeight || L;
+        if (esLogo) {
+          var f = Math.min(1, L / Math.max(w, h)); cv.width = Math.round(w * f); cv.height = Math.round(h * f);
+          ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        } else {
+          var lado = Math.min(w, h), lf = Math.min(L, lado); cv.width = cv.height = lf;
+          ctx.drawImage(img, (w - lado) / 2, (h - lado) / 2, lado, lado, 0, 0, lf, lf);
+        }
+        form._foto = { foto: esLogo ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.85), fotoTipo: esLogo ? 'logo' : 'foto' };
+        pintarPrev();
+      };
+      img.onerror = function () { toast('No se pudo leer la imagen'); };
+      img.src = lector.result;
+    };
+    lector.readAsDataURL(archivo);
+  }
+
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-acc]');
     if (!b || !acciones[b.dataset.acc]) return;
@@ -544,6 +597,7 @@
   });
   document.addEventListener('change', function (e) {
     var t = e.target.dataset && e.target.dataset.cambio;
+    if (t === 'foto' && e.target.files[0]) { procesarFoto(e.target.files[0]); e.target.value = ''; return; }
     if (t === 'mes') { mesSel = e.target.value; render(); }
     if (t === 'trm') { var n = Number(e.target.value); if (n > 0) { db.trm = n; guardar(); toast('Tasa actualizada'); } }
     if (t === 'importar' && e.target.files[0]) {
