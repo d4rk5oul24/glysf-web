@@ -27,8 +27,8 @@ Puedes comprobar las cabeceras en https://securityheaders.com cuando esté publi
 2. Cloudflare te da dos *nameservers*. En Hostinger cambia los nameservers del dominio por esos dos.
 3. En Cloudflare, en DNS, deja el registro `A` de `glysf.com` (y `www`) apuntando a la IP del VPS, con la **nube naranja activada** (proxy).
 4. SSL/TLS → modo **Full (strict)**. Activa "Always Use HTTPS". No uses el modo "Flexible": la web ya fuerza HTTPS y con "Flexible" entraría en un bucle de redirecciones.
-5. Security → activa **Bot Fight Mode**. Deja el nivel de seguridad en "Medium".
-6. Security → WAF → crea una regla de límite de peticiones (Rate limiting), por ejemplo 100 peticiones cada 10 s por IP → bloquear.
+5. **No actives Bot Fight Mode**: bloquea los avisos de WhatsApp (Meta) que llegan a n8n.glysf.com y las llamadas de los paneles a n8n, y tumbaría el bot. Deja el nivel de seguridad en "Medium".
+6. Security → WAF → crea una regla de límite de peticiones (Rate limiting), por ejemplo 100 peticiones cada 10 s por IP → bloquear, **excluyendo `n8n.glysf.com`** (Meta puede mandar muchos avisos seguidos).
 7. Si un día los atacan: Security → **"I'm Under Attack Mode"**.
 
 Con esto Cloudflare absorbe los ataques DDoS antes de que lleguen al VPS y la IP real del servidor queda oculta.
