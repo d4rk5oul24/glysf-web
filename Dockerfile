@@ -1,4 +1,5 @@
-FROM nginx:1.27-alpine
+# nginx estable con parches (la rama 1.27 ya no recibe correcciones)
+FROM nginx:stable-alpine
 # Configuración endurecida
 RUN rm -f /etc/nginx/conf.d/default.conf && mkdir -p /etc/nginx/snippets
 COPY nginx.conf /etc/nginx/conf.d/glysf.conf
