@@ -227,6 +227,7 @@
       if (c.estado === 'activo' && !urlSegura(c.enlaces.panel))
         alertas.push(['', '<a href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a> no tiene el enlace de su panel.']);
     });
+    alertasAuto(alertas);
     if (t.porPagar > 0) alertas.push(['', 'Hay ' + cop(t.porPagar) + ' en gastos pendientes por pagar este mes. <a href="#contabilidad">Ver</a>']);
     if (!alertas.length) alertas.push(['bien', 'Todo al día.']);
 
@@ -309,9 +310,10 @@
       '<div class="kpis">' +
       kpi('Mensualidad', cop(c.mensualidad), 'Cobro el día ' + esc(c.diaCobro || '—')) +
       kpi('Pago de ' + nombreMes(mes), chipPago(estadoPago(c, mes))) +
-      kpi('Tokens de IA', cop(x.tokens), nombreMes(mes, true)) +
+      kpi('Tokens de IA', cop(x.tokens), auto[c.id] && auto[c.id].tokensUSD != null && mes === auto[c.id].mes ? 'US$' + auto[c.id].tokensUSD.toFixed(2) + ' · automático' : nombreMes(mes, true)) +
+      (auto[c.id] && auto[c.id].saldoUSD != null ? kpi('Saldo OpenAI', 'US$' + auto[c.id].saldoUSD.toFixed(2), 'Aproximado · ' + esc(auto._actualizado ? auto._actualizado.slice(0, 10) : '')) : '') +
       kpi('Servidor', cop(x.servidor), nombreMes(mes, true)) +
-      kpi('WhatsApp', cop(x.whatsapp), nombreMes(mes, true)) +
+      kpi('WhatsApp', cop(x.whatsapp), auto[c.id] && auto[c.id].whatsapp != null && mes === auto[c.id].mes ? 'Meta · automático' : nombreMes(mes, true)) +
       kpi('Consumo total', cop(x.total), x.glysf ? cop(x.glysf) + ' lo paga Glysf' : 'Lo paga el cliente') +
       '</div>' +
       '<div class="grid2"><section class="panel"><h2>Consumo <small>últimos 6 meses</small><span class="acciones">' + selectorMes(false) + '</span></h2>' +
@@ -645,6 +647,38 @@
     if (mesSel === 'todo' && r !== '#contabilidad') mesSel = mesActual();
     render();
   });
+  /* ---------- Consumo automático (n8n) ----------
+     /panel/api/consumo lo sirve nginx desde n8n ("Glysf - Consumo de clientes para el panel").
+     Cuore: lo que deja cada día "Cuore - Pagos del bot" (WhatsApp de Meta y OpenAI). Los costos que llegan
+     solos quedan marcados como automáticos y se reemplazan en cada carga; los que escribas a mano no se tocan. */
+  var auto = {};
+  function sincronizarConsumo() {
+    fetch('/panel/api/consumo', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok || !Array.isArray(d.clientes)) throw new Error('sin datos');
+        d.clientes.forEach(function (x) {
+          var c = db.clientes.find(function (k) { return String(k.nombre || '').trim().toLowerCase() === String(x.nombre || '').trim().toLowerCase(); });
+          if (!c || !x.mes) return;
+          auto[c.id] = x;
+          c.costos = c.costos.filter(function (k) { return !(k.auto && k.mes === x.mes && (k.tipo === 'tokens' || k.tipo === 'whatsapp')); });
+          if (x.tokensUSD != null) c.costos.push({ id: uid(), auto: true, mes: x.mes, tipo: 'tokens', monto: x.tokensUSD, moneda: 'USD', paga: 'cliente', nota: 'OpenAI · automático' + (x.saldoUSD != null ? ' · saldo aprox. US$' + x.saldoUSD.toFixed(2) : '') });
+          if (x.whatsapp != null) c.costos.push({ id: uid(), auto: true, mes: x.mes, tipo: 'whatsapp', monto: x.whatsapp, moneda: 'COP', paga: 'cliente', nota: 'Meta · automático' });
+        });
+        auto._actualizado = d.actualizado; auto._error = '';
+        guardar(); render();
+      })
+      .catch(function () { auto._error = 'No pude traer el consumo automático desde n8n.'; render(); });
+  }
+  function alertasAuto(alertas) {
+    if (auto._error) alertas.push(['', esc(auto._error)]);
+    db.clientes.forEach(function (c) {
+      var x = auto[c.id];
+      if (x && x.saldoUSD != null && x.saldoUSD < 1) alertas.push(['mal', 'A <a href="#cliente/' + c.id + '">' + esc(c.nombre) + '</a> le quedan US$' + x.saldoUSD.toFixed(2) + ' en OpenAI: recarga para que el bot no se quede sin IA.']);
+    });
+  }
+
   if (!localStorage.getItem(CLAVE)) guardar();
   render();
+  sincronizarConsumo();
 })();

@@ -33,5 +33,13 @@ agregar "${PANEL_USUARIO2:-}" "${PANEL_CLAVE2:-}"
 
 [ -s "$ARCHIVO" ] || echo "panel: sin PANEL_USUARIO/PANEL_CLAVE; /panel/ queda cerrado" >&2
 
+# Clave que nginx manda a n8n para traer el consumo de los clientes (/panel/api/consumo).
+N8N="$DIR/n8n.conf"
+CLAVE_N8N="${PANEL_N8N_CLAVE:-}"
+case "$CLAVE_N8N" in *[!A-Za-z0-9]*) echo "panel: PANEL_N8N_CLAVE solo puede tener letras y números" >&2; CLAVE_N8N="";; esac
+printf 'proxy_set_header X-Glysf-Clave "%s";\n' "$CLAVE_N8N" > "$N8N"
+[ -n "$CLAVE_N8N" ] || echo "panel: sin PANEL_N8N_CLAVE; el consumo automático no se va a cargar" >&2
+chmod 644 "$N8N"
+
 chown root:nginx "$ARCHIVO" 2>/dev/null || true
 chmod 640 "$ARCHIVO"
