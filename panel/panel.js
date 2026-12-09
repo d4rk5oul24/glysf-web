@@ -40,6 +40,9 @@
     // Reparto de ganancias entre socios (Ajustes): % de cada uno y % que se queda en la empresa
     if (!Array.isArray(d.socios) || !d.socios.length) d.socios = [{ nombre: 'José', pct: 50 }, { nombre: 'Noé', pct: 50 }];
     d.reservaPct = Math.min(100, Math.max(0, Number(d.reservaPct) || 0));
+    // Servidor de Glysf (todos los clientes corren ahí): se descuenta solo cada mes, salvo que ese mes registres un gasto "Servidores"
+    d.servidorMes = Number(d.servidorMes) >= 0 && d.servidorMes !== '' && d.servidorMes != null ? Number(d.servidorMes) : 70900;
+    d.sim = Object.assign({ clientes: 5, mensualidad: 400000, tokensUSD: 5, implementaciones: 2, implementacion: 1500000, webs: 1, web: 1200000 }, d.sim || {});
     d.movimientos = Array.isArray(d.movimientos) ? d.movimientos : [];
     d.clientes.forEach(function (c) {
       c.id = c.id || uid();
@@ -54,7 +57,7 @@
   }
   function cargar() {
     try { var d = normalizar(JSON.parse(localStorage.getItem(CLAVE))); if (d) return d; } catch (e) { /* sin datos */ }
-    return semilla();
+    return normalizar(semilla());
   }
   var db = cargar();
   function guardar() {
@@ -134,19 +137,69 @@
     t.utilidad = t.ingresos - t.gastos;
     return t;
   }
-  // Reparto: utilidad (ingresos cobrados − gastos pagados) menos la reserva, dividida según el % de cada socio
+  // Reparto de ganancias. Modelo de Glysf:
+  //  + mensualidades, implementación y páginas web (lo cobrado)
+  //  − tokens de IA (los pone Glysf de la mensualidad): los registrados como gasto, o si no, el consumo de los clientes que paga Glysf
+  //  − servidor de Glysf: los registrados como gasto "Servidores", o si no, el valor mensual de Ajustes
+  //  − otros gastos pagados.  Meta (WhatsApp) lo paga cada cliente: no cuenta.
+  //  = utilidad → se deja la reserva en la cuenta de Glysf → el resto se divide según el % de cada socio
+  function mesesPeriodo(movs) {
+    if (mesSel !== 'todo') return [mesSel];
+    var ini = mesActual();
+    movs.forEach(function (m) { var x = mesDe(m.fecha); if (x && x < ini) ini = x; });
+    db.clientes.forEach(function (c) { c.costos.forEach(function (k) { if (k.mes && k.mes < ini) ini = k.mes; }); });
+    var out = [], p = ini.split('-').map(Number), fin = mesActual();
+    for (var d = new Date(p[0], p[1] - 1, 1); ; d.setMonth(d.getMonth() + 1)) {
+      var m = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); out.push(m); if (m >= fin || out.length > 240) break;
+    }
+    return out;
+  }
   function reparto(movs) {
-    var t = totales(movs);
-    var base = Math.max(0, t.utilidad);
-    var reserva = base * db.reservaPct / 100;
-    var aRepartir = base - reserva;
-    var socios = db.socios.map(function (s) {
+    var r = { mensualidades: 0, implementacion: 0, webs: 0, otrosIng: 0, tokens: 0, servidor: 0, otrosGas: 0, tokensAuto: false, servidorAuto: false };
+    var tokMes = {}, servMes = {};
+    movs.forEach(function (m) {
+      if (m.estado === 'pendiente' || m.tipo === 'reparto') return;
+      var v = aCOP(m.monto, m.moneda), mes = mesDe(m.fecha);
+      if (m.tipo === 'ingreso') {
+        if (m.categoria === 'Mensualidad') r.mensualidades += v;
+        else if (m.categoria === 'Instalación') r.implementacion += v;
+        else if (m.categoria === 'Página web') r.webs += v;
+        else r.otrosIng += v;
+      } else if (m.categoria === 'Tokens de IA') { r.tokens += v; tokMes[mes] = 1; }
+      else if (m.categoria === 'Servidores') { r.servidor += v; servMes[mes] = 1; }
+      else if (m.categoria !== 'WhatsApp (Meta)') r.otrosGas += v;
+    });
+    mesesPeriodo(movs).forEach(function (mes) {
+      if (!tokMes[mes]) db.clientes.forEach(function (c) {
+        c.costos.forEach(function (k) { if (k.mes === mes && k.tipo === 'tokens' && k.paga === 'glysf') { r.tokens += aCOP(k.monto, k.moneda); r.tokensAuto = true; } });
+      });
+      if (!servMes[mes] && db.servidorMes > 0) { r.servidor += db.servidorMes; r.servidorAuto = true; }
+    });
+    r.ingresos = r.mensualidades + r.implementacion + r.webs + r.otrosIng;
+    r.gastos = r.tokens + r.servidor + r.otrosGas;
+    r.utilidad = r.ingresos - r.gastos;
+    var base = Math.max(0, r.utilidad);
+    r.reserva = base * db.reservaPct / 100;
+    r.aRepartir = base - r.reserva;
+    r.socios = db.socios.map(function (s) {
       var pagado = movs.filter(function (m) { return m.tipo === 'reparto' && m.socio === s.nombre && m.estado !== 'pendiente'; })
         .reduce(function (n, m) { return n + aCOP(m.monto, m.moneda); }, 0);
-      var toca = aRepartir * (Number(s.pct) || 0) / 100;
+      var toca = r.aRepartir * (Number(s.pct) || 0) / 100;
       return { nombre: s.nombre, pct: Number(s.pct) || 0, toca: toca, pagado: pagado, falta: toca - pagado };
     });
-    return { utilidad: t.utilidad, reserva: reserva, aRepartir: aRepartir, socios: socios };
+    return r;
+  }
+  function simular() {
+    var x = db.sim, trm = db.trm;
+    var r = { mensualidades: x.clientes * x.mensualidad, implementacion: x.implementaciones * x.implementacion, webs: x.webs * x.web };
+    r.ingresos = r.mensualidades + r.implementacion + r.webs;
+    r.tokens = x.clientes * x.tokensUSD * trm; r.servidor = db.servidorMes;
+    r.gastos = r.tokens + r.servidor;
+    r.utilidad = r.ingresos - r.gastos;
+    r.reserva = Math.max(0, r.utilidad) * db.reservaPct / 100;
+    r.aRepartir = Math.max(0, r.utilidad) - r.reserva;
+    r.socios = db.socios.map(function (s) { return { nombre: s.nombre, toca: r.aRepartir * (Number(s.pct) || 0) / 100 }; });
+    return r;
   }
   // Pago de la mensualidad de un cliente en un mes: 'pagado' | 'pendiente' | 'vencido' | 'na'
   function estadoPago(c, mes) {
@@ -352,7 +405,8 @@
 
   function vistaContabilidad() {
     var movs = movsMes(mesSel).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
-    var t = totales(movs);
+    var t = totales(movs), rr = reparto(movs);
+    t.gastos = rr.gastos; t.utilidad = rr.utilidad;
     var porCat = {};
     movs.forEach(function (m) {
       if (m.estado === 'pendiente' || m.tipo === 'reparto') return;
@@ -369,7 +423,7 @@
     }).join('');
     vista.innerHTML = '<div class="head"><div><h1>Contabilidad</h1><p>El dinero de Glysf: lo que entra y lo que sale.</p></div><div class="acciones">' + selectorMes(true) +
       '<button class="btn" data-acc="exportarCSV">Exportar CSV</button><button class="btn" data-acc="nuevoMov" data-tipo="gasto">+ Gasto</button><button class="btn pri" data-acc="nuevoMov" data-tipo="ingreso">+ Ingreso</button></div></div>' +
-      '<div class="kpis">' + kpi('Ingresos', cop(t.ingresos), 'Cobrado') + kpi('Gastos', cop(t.gastos), 'Pagado') +
+      '<div class="kpis">' + kpi('Ingresos', cop(t.ingresos), 'Cobrado') + kpi('Gastos', cop(t.gastos), 'Tokens, servidor y otros') +
       kpi('Utilidad', cop(t.utilidad), mesSel === 'todo' ? 'Desde el inicio' : nombreMes(mesSel, true), t.utilidad >= 0 ? 'pos' : 'neg') +
       kpi('Por cobrar', cop(t.porCobrar)) + kpi('Por pagar', cop(t.porPagar)) +
       '</div>' + seccionReparto(movs) +
@@ -382,25 +436,63 @@
         : '<p class="vacio">No hay movimientos en este periodo.</p>') + '</section>';
   }
 
-  function seccionReparto(movs) {
-    var r = reparto(movs), periodo = mesSel === 'todo' ? 'desde el inicio' : nombreMes(mesSel, true);
-    var pcts = db.socios.map(function (s) { return esc(s.nombre) + ' ' + (Number(s.pct) || 0) + '%'; }).join(' · ');
-    var h = '<section class="panel"><h2>Reparto de ganancias <small>' + esc(periodo) + ' · ' + pcts + (db.reservaPct ? ' · ' + db.reservaPct + '% queda en Glysf' : '') + '</small><span class="acciones"><a class="btn mini" href="#ajustes">Cambiar %</a></span></h2>';
-    if (r.utilidad <= 0) {
-      return h + '<p class="vacio">' + (r.utilidad < 0 ? 'Este periodo hay pérdida de ' + cop(-r.utilidad) + ': no hay ganancias para repartir.' : 'Todavía no hay ganancias para repartir. Cuando registres ingresos cobrados y gastos pagados, aquí sale cuánto le toca a cada socio.') + '</p></section>';
-    }
-    h += '<div class="kpis">' + kpi('Utilidad', cop(r.utilidad), 'Ingresos cobrados − gastos pagados', 'pos') +
-      (db.reservaPct ? kpi('Queda en Glysf', cop(r.reserva), db.reservaPct + '% de reserva') : '') +
-      kpi('Para repartir', cop(r.aRepartir)) + '</div>';
-    h += '<div class="tabla-wrap"><table><thead><tr><th>Socio</th><th class="num">%</th><th class="num">Le toca</th><th class="num">Ya se le pagó</th><th class="num">Falta</th><th></th></tr></thead><tbody>' +
-      r.socios.map(function (s) {
+  function filaCascada(label, v, max, clase, extra) {
+    return '<div class="cas-fila ' + clase + '"><span>' + label + '</span><div class="track"><div class="fill" style="width:' + (max ? Math.min(100, Math.abs(v) / max * 100) : 0) + '%"></div></div>' +
+      '<span class="num">' + (clase === 'menos' && v ? '−' : '') + cop(v) + '</span>' + (extra || '') + '</div>';
+  }
+  function htmlReparto(r) {
+    var max = Math.max(r.ingresos, r.gastos, 1);
+    var h = '<div class="cascada">' +
+      filaCascada('Mensualidades', r.mensualidades, max, 'mas') +
+      filaCascada('Implementación', r.implementacion, max, 'mas') +
+      filaCascada('Páginas web', r.webs, max, 'mas') +
+      (r.otrosIng ? filaCascada('Otros ingresos', r.otrosIng, max, 'mas') : '') +
+      filaCascada('Tokens de IA', r.tokens, max, 'menos', r.tokensAuto ? '<small>del consumo</small>' : '') +
+      filaCascada('Servidor', r.servidor, max, 'menos', r.servidorAuto ? '<small>de Ajustes</small>' : '') +
+      (r.otrosGas ? filaCascada('Otros gastos', r.otrosGas, max, 'menos') : '') +
+      '<div class="cas-total"><span>Utilidad</span><b class="' + (r.utilidad >= 0 ? 'pos' : 'neg') + '">' + cop(r.utilidad) + '</b></div></div>';
+    if (r.utilidad <= 0) return h + '<p class="vacio">' + (r.utilidad < 0 ? 'Hay pérdida de ' + cop(-r.utilidad) + ': no hay ganancias para repartir.' : 'Todavía no hay ganancias para repartir.') + '</p>';
+    // reserva + reparto entre socios (deslizadores en vivo)
+    var a = db.socios[0], b = db.socios[1];
+    h += '<div class="deslizas">' +
+      '<label class="desliza"><span>Se queda en la cuenta de Glysf <b data-vivo-txt="reservaPct">' + db.reservaPct + '% · ' + cop(r.reserva) + '</b></span>' +
+      '<input type="range" min="0" max="100" step="5" value="' + db.reservaPct + '" data-vivo="reservaPct" aria-label="Porcentaje que se queda en Glysf"></label>' +
+      (b ? '<label class="desliza"><span>' + esc(a.nombre) + ' / ' + esc(b.nombre) + ' <b data-vivo-txt="split">' + a.pct + '% / ' + b.pct + '%</b></span>' +
+        '<input type="range" min="0" max="100" step="5" value="' + a.pct + '" data-vivo="split" aria-label="Porcentaje de ' + esc(a.nombre) + '"></label>' : '') +
+      '</div>' +
+      '<div class="socios">' + r.socios.map(function (s) {
         var falta = Math.round(s.falta);
-        return '<tr><td>' + esc(s.nombre) + '</td><td class="num">' + s.pct + '%</td><td class="num">' + cop(s.toca) + '</td><td class="num">' + cop(s.pagado) + '</td>' +
-          '<td class="num">' + (falta > 0 ? '<b>' + cop(falta) + '</b>' : falta < 0 ? '<span class="chip warn">Se le pagó ' + cop(-falta) + ' de más</span>' : '<span class="chip ok">Al día</span>') + '</td>' +
-          '<td class="num">' + (falta > 0 ? '<button class="btn mini pri" data-acc="pagarReparto" data-socio="' + esc(s.nombre) + '" data-monto="' + falta + '">Registrar pago</button>' : '') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' +
-      '<p class="vacio">Cuando le pases la plata a un socio, dale "Registrar pago". Ese pago no cuenta como gasto de Glysf.</p></section>';
+        return '<div class="socio"><div class="k">' + esc(s.nombre) + ' · ' + s.pct + '%</div><div class="v">' + cop(s.toca) + '</div>' +
+          (mesSel === 'sim' ? '' : '<div class="s">Pagado ' + cop(s.pagado) + ' · ' + (falta > 0 ? 'falta <b>' + cop(falta) + '</b>' : falta < 0 ? 'se le pagó ' + cop(-falta) + ' de más' : 'al día') + '</div>' +
+          (falta > 0 ? '<button class="btn mini pri" data-acc="pagarReparto" data-socio="' + esc(s.nombre) + '" data-monto="' + falta + '">Registrar pago</button>' : '')) + '</div>';
+      }).join('') + '</div>';
     return h;
+  }
+  function seccionReparto(movs) {
+    var periodo = mesSel === 'todo' ? 'desde el inicio' : nombreMes(mesSel, true);
+    return '<section class="panel" id="reparto"><h2>Reparto de ganancias <small>' + esc(periodo) + '</small></h2>' +
+      '<div id="repartoCuerpo">' + htmlReparto(reparto(movs)) + '</div>' +
+      '<p class="nota-reparto">Meta lo paga cada cliente. Los tokens salen del consumo que paga Glysf y el servidor del valor en Ajustes (' + cop(db.servidorMes) + '/mes), salvo que ese mes registres el gasto. El pago a un socio no cuenta como gasto.</p></section>' +
+      seccionSimulador();
+  }
+  function seccionSimulador() {
+    var x = db.sim;
+    function d(k, label, min, max, step, fmt) {
+      return '<label class="desliza"><span>' + label + ' <b data-sim-txt="' + k + '">' + fmt(x[k]) + '</b></span><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + x[k] + '" data-sim="' + k + '"></label>';
+    }
+    var n = function (v) { return String(v); }, usd = function (v) { return 'US$' + v; };
+    return '<section class="panel"><h2>Simulador <small>¿cuánto le queda a cada uno en un mes?</small></h2><div class="deslizas sim">' +
+      d('clientes', 'Clientes con mensualidad', 0, 40, 1, n) + d('mensualidad', 'Mensualidad promedio', 0, 3000000, 50000, cop) +
+      d('tokensUSD', 'Tokens por cliente al mes', 0, 50, 1, usd) + d('implementaciones', 'Implementaciones en el mes', 0, 10, 1, n) +
+      d('implementacion', 'Valor de cada implementación', 0, 8000000, 100000, cop) + d('webs', 'Páginas web en el mes', 0, 10, 1, n) +
+      d('web', 'Valor de cada página web', 0, 6000000, 100000, cop) +
+      '</div><div id="simCuerpo">' + htmlSim() + '</div></section>';
+  }
+  function htmlSim() {
+    var r = simular(), margen = r.ingresos ? Math.round(r.utilidad / r.ingresos * 100) : 0;
+    return '<div class="kpis">' + kpi('Entra', cop(r.ingresos)) + kpi('Gastos', cop(r.gastos), 'Tokens ' + cop(r.tokens) + ' · servidor ' + cop(r.servidor)) +
+      kpi('Utilidad', cop(r.utilidad), margen + '% de margen', r.utilidad >= 0 ? 'pos' : 'neg') + kpi('Queda en Glysf', cop(r.reserva), db.reservaPct + '%') +
+      r.socios.map(function (s) { return kpi(esc(s.nombre), cop(s.toca), 'le queda en el mes', 'pos'); }).join('') + '</div>';
   }
 
   function vistaAjustes() {
@@ -413,6 +505,7 @@
         return '<div class="campo"><label for="socio' + i + '">Socio ' + (i + 1) + '</label><input id="socio' + i + '" type="text" value="' + esc(s.nombre) + '" data-cambio="socioNombre" data-i="' + i + '"></div>' +
           '<div class="campo"><label for="pct' + i + '">% de ' + esc(s.nombre) + '</label><input id="pct' + i + '" type="number" min="0" max="100" step="1" value="' + esc(s.pct) + '" data-cambio="socioPct" data-i="' + i + '"></div>';
       }).join('') +
+      '<div class="campo"><label for="servidorMes">Servidor de Glysf al mes (COP)</label><input id="servidorMes" type="number" min="0" step="100" value="' + esc(db.servidorMes) + '" data-cambio="servidorMes"><span class="ayuda">Todos los clientes corren en este servidor. Se descuenta solo cada mes.</span></div>' +
       '<div class="campo"><label for="reservaPct">% que se queda en Glysf</label><input id="reservaPct" type="number" min="0" max="100" step="1" value="' + esc(db.reservaPct) + '" data-cambio="reservaPct"><span class="ayuda">Reserva para la empresa antes de repartir (0 = se reparte todo).</span></div>' +
       '</div>' + (sumaPct() !== 100 ? '<p class="aviso">Los % de los socios suman ' + sumaPct() + '%; deberían sumar 100%.</p>' : '') + '</section>' +
       '<section class="panel"><h2>Copia de seguridad</h2><div class="acciones">' +
@@ -619,7 +712,7 @@
     },
     borrarTodo: function () {
       if (!confirm('¿Borrar TODOS los datos del panel en este navegador? Descarga una copia antes.')) return;
-      db = semilla(); guardar(); toast('Datos borrados'); render();
+      db = normalizar(semilla()); guardar(); toast('Datos borrados'); render();
     }
   };
   function prellenar(v) {
@@ -663,10 +756,32 @@
     e.preventDefault();
     acciones[b.dataset.acc](b.dataset);
   });
+  document.addEventListener('input', function (e) {
+    var el = e.target, k = el.dataset && (el.dataset.vivo || el.dataset.sim);
+    if (!k) return;
+    var v = Number(el.value) || 0;
+    if (el.dataset.sim) {
+      db.sim[k] = v;
+      var t = document.querySelector('[data-sim-txt="' + k + '"]');
+      if (t) t.textContent = /mensualidad|implementacion$|^web$/.test(k) ? cop(v) : k === 'tokensUSD' ? 'US$' + v : String(v);
+    } else if (k === 'reservaPct') db.reservaPct = v;
+    else if (k === 'split' && db.socios[1]) { db.socios[0].pct = v; db.socios[1].pct = 100 - v; }
+    var cuerpo = document.getElementById('repartoCuerpo');
+    if (el.dataset.vivo && cuerpo) {
+      var r = reparto(movsMes(mesSel));
+      var txt = cuerpo.querySelector('[data-vivo-txt="' + k + '"]');
+      if (txt) txt.textContent = k === 'reservaPct' ? db.reservaPct + '% · ' + cop(r.reserva) : db.socios[0].pct + '% / ' + db.socios[1].pct + '%';
+      var socios = cuerpo.querySelector('.socios');
+      if (socios) { var tmp = document.createElement('div'); tmp.innerHTML = htmlReparto(r); socios.replaceWith(tmp.querySelector('.socios')); }
+    }
+    var sim = document.getElementById('simCuerpo'); if (sim) sim.innerHTML = htmlSim();
+    clearTimeout(guardar.t); guardar.t = setTimeout(guardar, 300);
+  });
   document.addEventListener('change', function (e) {
     var t = e.target.dataset && e.target.dataset.cambio;
     if (t === 'foto' && e.target.files[0]) { procesarFoto(e.target.files[0]); e.target.value = ''; return; }
     if (t === 'mes') { mesSel = e.target.value; render(); }
+    if (t === 'servidorMes') { db.servidorMes = Math.max(0, Number(e.target.value) || 0); guardar(); toast('Servidor actualizado'); return; }
     if (t === 'socioNombre' || t === 'socioPct' || t === 'reservaPct') {
       var i = Number(e.target.dataset.i), v = e.target.value;
       if (t === 'socioNombre') {
@@ -739,7 +854,7 @@
           if (!c || !x.mes) return;
           auto[c.id] = x;
           c.costos = c.costos.filter(function (k) { return !(k.auto && k.mes === x.mes && (k.tipo === 'tokens' || k.tipo === 'whatsapp')); });
-          if (x.tokensUSD != null) c.costos.push({ id: uid(), auto: true, mes: x.mes, tipo: 'tokens', monto: x.tokensUSD, moneda: 'USD', paga: 'cliente', nota: 'OpenAI · automático' + (x.saldoUSD != null ? ' · saldo aprox. US$' + x.saldoUSD.toFixed(2) : '') });
+          if (x.tokensUSD != null) c.costos.push({ id: uid(), auto: true, mes: x.mes, tipo: 'tokens', monto: x.tokensUSD, moneda: 'USD', paga: 'glysf', nota: 'OpenAI · automático' + (x.saldoUSD != null ? ' · saldo aprox. US$' + x.saldoUSD.toFixed(2) : '') });
           if (x.whatsapp != null) c.costos.push({ id: uid(), auto: true, mes: x.mes, tipo: 'whatsapp', monto: x.whatsapp, moneda: 'COP', paga: 'cliente', nota: 'Meta · automático' });
         });
         auto._actualizado = d.actualizado; auto._error = '';

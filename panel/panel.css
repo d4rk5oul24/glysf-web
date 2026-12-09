@@ -185,3 +185,26 @@ dialog::backdrop{background:rgba(3,8,24,.7);backdrop-filter:blur(3px)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--card:rgba(16,36,90,.92)}}
+
+/* Reparto de ganancias y simulador */
+.cascada{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.cas-fila{display:grid;grid-template-columns:130px 1fr auto auto;gap:10px;align-items:center;font-size:14px}
+.cas-fila small{color:var(--mute);font-size:11px}
+.cas-fila .track{height:8px;border-radius:99px;background:rgba(169,184,218,.1);overflow:hidden}
+.cas-fila .fill{height:100%;border-radius:99px;transition:width .4s var(--ease)}
+.cas-fila.mas .fill{background:var(--ok)}.cas-fila.menos .fill{background:var(--pink)}
+.cas-fila .num{font-variant-numeric:tabular-nums}
+.cas-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:10px;margin-top:4px;font-weight:500}
+.cas-total b{font-size:22px;font-variant-numeric:tabular-nums}.cas-total .pos{color:var(--ok)}.cas-total .neg{color:var(--bad)}
+.deslizas{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;margin:6px 0 16px}
+.desliza{display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--soft)}
+.desliza span{display:flex;justify-content:space-between;gap:10px}
+.desliza b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.desliza input[type=range]{width:100%;accent-color:#8FB3FF;height:24px;cursor:pointer}
+.socios{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.socio{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.socio .k{font:500 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
+.socio .v{font-size:26px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ok)}
+.socio .s{color:var(--soft);font-size:13px}
+.nota-reparto{color:var(--mute);font-size:12.5px;margin-top:14px}
+@media (max-width:720px){.deslizas{grid-template-columns:1fr}.cas-fila{grid-template-columns:100px 1fr auto}.cas-fila small{display:none}}

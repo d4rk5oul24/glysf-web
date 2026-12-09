@@ -22,7 +22,11 @@ Luego **Deploy**. Sin estas variables el panel queda cerrado para todos. Las cla
 - **Ajustes:** tasa de cambio (TRM), % de cada socio y % que se queda en Glysf (reserva), y copias de seguridad.
 
 ## Reparto de ganancias
-Utilidad = ingresos cobrados − gastos pagados del periodo. Se le resta la reserva de Glysf (si la hay) y el resto se divide según el % de cada socio (por defecto José 50 % y Noé 50 %). Con **Registrar pago** se anota lo que se le pasa a cada socio; ese pago no cuenta como gasto de la empresa. En "Todo" se ve el acumulado desde el inicio.
+Modelo de Glysf: todos los clientes corren en el servidor de Glysf, cada cliente paga su Meta (WhatsApp) y los tokens de IA los pone Glysf de la mensualidad.
+- **Entra:** mensualidades, implementación y páginas web cobradas.
+- **Sale:** tokens de IA (del consumo automático que paga Glysf, o lo que registres como gasto "Tokens de IA" ese mes), servidor (el valor mensual de Ajustes, o lo que registres como gasto "Servidores" ese mes) y otros gastos. Meta no cuenta.
+- **Utilidad → reserva → reparto:** con los deslizadores eliges cuánto se queda en la cuenta de Glysf y cómo se divide entre José y Noé. **Registrar pago** anota lo que se le pasa a cada uno (no cuenta como gasto).
+- **Simulador:** mueve clientes, mensualidad, tokens, implementaciones y páginas web para ver cuánto le quedaría a cada uno en un mes.
 
 ## Consumo automático
 Al abrir el panel se trae solo el consumo de cada cliente desde n8n (flujo **Glysf - Consumo de clientes para el panel**, carpeta *Glysf interno*), a través de `glysf.com/panel/api/consumo`.
