@@ -18,8 +18,11 @@ Luego **Deploy**. Sin estas variables el panel queda cerrado para todos. Las cla
 ## Qué tiene
 - **Resumen:** clientes activos, mensualidades, cobrado, gastos, utilidad, consumo de clientes y alertas (mensualidades vencidas, consumo sin registrar, clientes sin enlace a su panel).
 - **Clientes:** ficha de cada empresa con botón **Entrar a su panel**, accesos a n8n, Easypanel y Meta, costos por mes (en pesos o dólares, y quién los paga) y sus pagos.
-- **Contabilidad:** ingresos y gastos de Glysf por mes, por categoría, por cobrar/por pagar, reparto 50/50 y exportación a CSV (abre en Excel).
-- **Ajustes:** tasa de cambio (TRM) y copias de seguridad.
+- **Contabilidad:** ingresos y gastos de Glysf por mes, por categoría, por cobrar/por pagar, reparto de ganancias entre socios (cuánto le toca a cada uno, cuánto ya se le pagó y cuánto falta) y exportación a CSV (abre en Excel).
+- **Ajustes:** tasa de cambio (TRM), % de cada socio y % que se queda en Glysf (reserva), y copias de seguridad.
+
+## Reparto de ganancias
+Utilidad = ingresos cobrados − gastos pagados del periodo. Se le resta la reserva de Glysf (si la hay) y el resto se divide según el % de cada socio (por defecto José 50 % y Noé 50 %). Con **Registrar pago** se anota lo que se le pasa a cada socio; ese pago no cuenta como gasto de la empresa. En "Todo" se ve el acumulado desde el inicio.
 
 ## Consumo automático
 Al abrir el panel se trae solo el consumo de cada cliente desde n8n (flujo **Glysf - Consumo de clientes para el panel**, carpeta *Glysf interno*), a través de `glysf.com/panel/api/consumo`.
