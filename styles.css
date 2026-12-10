@@ -780,8 +780,6 @@ body.sub main{flex:1}
 .plan li{position:relative;padding-left:24px;color:var(--fog);font-size:15px;line-height:1.5}
 .plan li::before{content:"";position:absolute;left:2px;top:.5em;width:11px;height:6px;border-left:2px solid var(--a2);border-bottom:2px solid var(--a2);transform:rotate(-45deg)}
 .plan .btn{width:100%}
-.pilot{margin-top:18px;padding:18px 22px;border-radius:16px;background:rgba(255,210,122,.09);border:1px solid rgba(255,210,122,.4);color:var(--fog);font-size:16px}
-.pilot b{color:#fff;font-weight:600}
 .costs-t{font:400 28px/1.2 var(--serif);color:#fff;margin:44px 0 16px}
 .costs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .costs li{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--lineD);border-radius:18px}
